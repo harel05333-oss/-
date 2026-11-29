@@ -126,6 +126,24 @@ def cmd_plan(args) -> int:
     return 0
 
 
+def cmd_screenshots(args) -> int:
+    from .screenshots import media_type_for, merge_into_athlete, read_screenshots
+    from .week import week_bounds
+
+    path = Path(args.file)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    athlete, _, _ = load_athlete_file(path)
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    images = [(Path(p).read_bytes(), media_type_for(p)) for p in args.images]
+    extracted = read_screenshots(images, athlete.name, week_bounds(today, athlete.profile.week_start)[0], today)
+    added, added_plan = merge_into_athlete(data, extracted)
+    print(json.dumps(extracted, ensure_ascii=False, indent=1))
+    if args.save:
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"\nנשמרו {len(added)} אימונים ו-{len(added_plan)} אימונים מתוכננים ב-{path}")
+    return 0
+
+
 def cmd_dispatch(args) -> int:
     from .dispatch import Store, dispatch, load_config
     from .whatsapp import WhatsAppClient
@@ -191,6 +209,13 @@ def main(argv=None) -> int:
     pl.add_argument("--start", help="תאריך תחילת העונה (YYYY-MM-DD). ברירת מחדל: מהשאלון")
     pl.add_argument("--goal", help="תאריך תחרות המטרה (YYYY-MM-DD). ברירת מחדל: מהשאלון")
     pl.set_defaults(func=cmd_plan)
+
+    sc = sub.add_parser("screenshots", help="קריאת אימונים מצילומי מסך")
+    sc.add_argument("file", help="קובץ ה-JSON של המתאמן")
+    sc.add_argument("images", nargs="+")
+    sc.add_argument("--today", help="תאריך היום (לפענוח ימי השבוע בתמונה)")
+    sc.add_argument("--save", action="store_true", help="לשמור את מה שנקרא בקובץ המתאמן")
+    sc.set_defaults(func=cmd_screenshots)
 
     d = sub.add_parser("dispatch", help="סבב שליחה אחד לוואטסאפ")
     d.add_argument("--config", required=True)

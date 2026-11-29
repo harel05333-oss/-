@@ -122,8 +122,8 @@ def parse_webhook(body: dict) -> list[dict]:
                 elif m.get("type") == "interactive":
                     i = m["interactive"]
                     text = (i.get("button_reply") or i.get("list_reply") or {}).get("title", "")
-                elif m.get("type") == "document":
-                    text = m["document"].get("caption", "")
+                elif m.get("type") in ("document", "image"):
+                    text = m[m["type"]].get("caption", "")
                 else:
                     text = ""
                 msg = {"from": m.get("from"), "text": text, "id": m.get("id")}
@@ -131,5 +131,7 @@ def parse_webhook(body: dict) -> list[dict]:
                     d = m["document"]
                     msg["document"] = {"id": d.get("id"), "filename": d.get("filename", ""),
                                        "mime_type": d.get("mime_type", "")}
+                if m.get("type") == "image":
+                    msg["image"] = {"id": m["image"].get("id"), "mime_type": m["image"].get("mime_type", "image/jpeg")}
                 out.append(msg)
     return out

@@ -33,3 +33,5 @@ services:
         sync: false
       - key: COACH_NAME
         sync: false
+      - key: ANTHROPIC_API_KEY  # reading screenshots
+        sync: false

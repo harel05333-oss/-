@@ -15,7 +15,7 @@ State (state.json) remembers what was already sent, so nothing is sent twice.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -143,9 +143,89 @@ HELP = (
     "- *סיכום* ושם: רק למתאמן אחד, למשל: סיכום דני\n"
     "- *סיכום* ותאריך: שבוע אחר, למשל: סיכום דני 15.11\n"
     "- *שאלון*: השאלון למתאמן חדש\n"
+    "- צילום מסך של שבוע או אימון (TrainingPeaks, גארמין, סטרבה...) עם שם המתאמן בכיתוב\n"
     "- קובץ אקסל של תכנון עונתי, עם שם המתאמן ותאריך תחילת העונה בכיתוב, למשל: תכנון דני 26.7.2026\n"
     "התראות על אימונים חריגים ישלחו אליך אוטומטית, והסיכום השבועי בסוף כל שבוע של מתאמן."
 )
+
+
+def _match_athletes(coach: dict, caption: str) -> list:
+    out = []
+    for entry in coach["athletes"]:
+        athlete, _, _ = load_athlete_file(entry["file"])
+        if athlete.name in caption or athlete.name.split()[0] in caption.split():
+            out.append((entry, athlete))
+    return out
+
+
+SCREENSHOT_SESSION = timedelta(minutes=15)  # more screenshots without a caption go to the same athlete
+
+
+def _screenshot_upload(coach: dict, cstate: dict, client: WhatsAppClient, sender: str, caption: str,
+                       media: dict, now: datetime, reader=None, checked: dict | None = None) -> None:
+    """A screenshot of an athlete's week or workout. Caption: the athlete's name."""
+    from .alerts import check_workout, planned_for, render_alert
+    from .screenshots import ScreenshotError, merge_into_athlete, read_screenshots
+    from .week import _day_he, week_bounds
+
+    matches = _match_athletes(coach, caption)
+    if not matches and len(coach["athletes"]) == 1:
+        matches = _match_athletes(coach, load_athlete_file(coach["athletes"][0]["file"])[0].name)
+    if not matches and cstate.get("last_athlete") and cstate.get("last_athlete_at") \
+            and now - datetime.fromisoformat(cstate["last_athlete_at"]) < SCREENSHOT_SESSION:
+        matches = [(e, a) for e, a in _match_athletes(coach, cstate["last_athlete"])]
+    if len(matches) != 1:
+        names = ", ".join(load_athlete_file(e["file"])[0].name for e in coach["athletes"])
+        client.send_text(sender, "של מי צילום המסך? כתבו את שם המתאמן בכיתוב של התמונה, למשל: דני\n"
+                                 f"המתאמנים שלך: {names}")
+        return
+    entry, athlete = matches[0]
+    cstate["last_athlete"], cstate["last_athlete_at"] = athlete.name, now.isoformat()
+    try:
+        image = client.download_media(media["id"])
+        week_start, _ = week_bounds(now.date(), athlete.profile.week_start)
+        extracted = (reader or read_screenshots)([(image, media.get("mime_type") or "image/jpeg")],
+                                                 athlete.name, week_start, now.date())
+    except ScreenshotError as e:
+        client.send_text(sender, str(e))
+        return
+    except Exception as e:
+        client.send_text(sender, f"לא הצלחתי לקרוא את צילום המסך: {e}")
+        return
+
+    path = Path(entry["file"])
+    data = json.loads(path.read_text(encoding="utf-8"))
+    added, added_plan = merge_into_athlete(data, extracted)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    if not added and not added_plan:
+        client.send_text(sender, f"לא מצאתי אימונים חדשים של {athlete.name} בצילום הזה"
+                         + ("\n" + "\n".join(extracted.get("notes", [])) if extracted.get("notes") else ""))
+        return
+    lines = [f"נקלט מצילום המסך של {athlete.name}:"]
+    for a in added:
+        d = date.fromisoformat(a["start"][:10])
+        size = f"{a['distance_km']:g} ק\"מ" if a.get("distance_km") else ""
+        laps = f", {len(a['laps'])} לאפים" if a.get("laps") else ""
+        lines.append(f"- {_day_he(d.isoformat())} {a.get('title') or a['sport']} {size}{laps}".rstrip())
+    for p in added_plan:
+        lines.append(f"- מתוכנן {_day_he(p['date'])}: {p['title']}")
+    if extracted.get("notes"):
+        lines.append("לא בטוח לגבי: " + "; ".join(extracted["notes"]))
+    lines.append(f"לסיכום השבוע: סיכום {athlete.name.split()[0]}")
+    client.send_text(sender, "\n".join(lines))
+
+    # anything unusual in what just arrived: the same alert as for a synced workout
+    athlete, acts, planned = load_athlete_file(entry["file"])
+    new_ids = {a["id"] for a in added}
+    if checked is not None and athlete.id in checked:  # the hourly run should not alert on them again
+        checked[athlete.id].extend(i for i in new_ids if i not in checked[athlete.id])
+    for a in acts:
+        if a.id in new_ids:
+            p = planned_for(a, planned)
+            found = check_workout(athlete, a, p, acts)
+            if found:
+                client.send_text(sender, render_alert(athlete, a, found, p))
 
 
 def _plan_upload(coach: dict, client: WhatsAppClient, sender: str, caption: str, document: dict) -> None:
@@ -185,7 +265,8 @@ def _plan_upload(coach: dict, client: WhatsAppClient, sender: str, caption: str,
 
 
 def handle_inbound(config: dict, store: Store, client: WhatsAppClient, sender: str, text: str,
-                   now: datetime | None = None, document: dict | None = None) -> None:
+                   now: datetime | None = None, document: dict | None = None, image: dict | None = None,
+                   reader=None) -> None:
     """A message from a coach: open the window, send what is waiting, answer simple commands."""
     now = now or datetime.now(TZ).replace(tzinfo=None)
     coach = next((c for c in config["coaches"] if c["whatsapp"] == sender), None)
@@ -199,7 +280,13 @@ def handle_inbound(config: dict, store: Store, client: WhatsAppClient, sender: s
         client.send_text(sender, m)
 
     t = (text or "").strip()
-    if document:
+    if document and (document.get("mime_type", "").startswith("image/")
+                     or document.get("filename", "").lower().endswith((".png", ".jpg", ".jpeg", ".webp"))):
+        image = document  # a screenshot sent as a file
+        document = None
+    if image:
+        _screenshot_upload(coach, cstate, client, sender, t, image, now, reader, store.data["checked"])
+    elif document:
         _plan_upload(coach, client, sender, t, document)
     elif t.startswith("סיכום"):
         import re
