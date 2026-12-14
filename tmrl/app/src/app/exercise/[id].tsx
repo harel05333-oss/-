@@ -23,7 +23,8 @@ export default function ExerciseScreen() {
 
   if (ex === undefined) return <Loading />;
   if (ex === null) return <Screen><T>{tr('התרגיל לא נמצא', 'Exercise not found')}</T></Screen>;
-  const tips = locale === 'he' ? ex.tips_he : ex.tips_en;
+  // Hebrew tips fall back to the English ones until they are translated.
+  const tips = locale === 'he' && ex.tips_he.length ? ex.tips_he : ex.tips_en;
 
   return (
     <Screen>

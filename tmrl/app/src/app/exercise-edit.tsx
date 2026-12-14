@@ -22,7 +22,7 @@ export default function ExerciseEdit() {
   const { profile } = useSession();
   const [loaded, setLoaded] = useState(!id);
   const [shared, setShared] = useState(false);
-  const [f, setF] = useState({ name_he: '', name_en: '', muscles: '', equipment: '', video_url: '', image_url: '', tips_he: '', tips_en: '' });
+  const [f, setF] = useState({ name_he: '', name_en: '', muscles: '', equipment: '', video_url: '', video_url_female: '', image_url: '', tips_he: '', tips_en: '' });
   const [cats, setCats] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -39,6 +39,7 @@ export default function ExerciseEdit() {
           muscles: e.muscles.join(', '),
           equipment: e.equipment ?? '',
           video_url: e.video_url ?? '',
+          video_url_female: e.video_url_female ?? '',
           image_url: e.image_url ?? '',
           tips_he: e.tips_he.join('\n'),
           tips_en: e.tips_en.join('\n'),
@@ -55,7 +56,7 @@ export default function ExerciseEdit() {
   const save = async () => {
     if (!profile) return;
     const url = (u: string) => u.trim() || null;
-    for (const u of [f.video_url, f.image_url]) {
+    for (const u of [f.video_url, f.video_url_female, f.image_url]) {
       if (u.trim() && !u.trim().startsWith('https://')) {
         setError(new Error(tr('קישור חייב להתחיל ב-https://', 'Links must start with https://')));
         return;
@@ -73,6 +74,7 @@ export default function ExerciseEdit() {
       muscles: list(f.muscles),
       equipment: f.equipment.trim() || null,
       video_url: url(f.video_url),
+      video_url_female: url(f.video_url_female),
       image_url: url(f.image_url),
       tips_he: lines(f.tips_he),
       tips_en: lines(f.tips_en),
@@ -133,6 +135,13 @@ export default function ExerciseEdit() {
         label={tr('קישור לסרטון (יוטיוב, Vimeo או mp4 – מתנגן בתוך האפליקציה)', 'Video link (YouTube, Vimeo or mp4 – plays in the app)')}
         value={f.video_url}
         onChangeText={set('video_url')}
+        autoCapitalize="none"
+        keyboardType="url"
+      />
+      <Field
+        label={tr('סרטון בביצוע אישה (לא חובה)', 'Video by a woman (optional)')}
+        value={f.video_url_female}
+        onChangeText={set('video_url_female')}
         autoCapitalize="none"
         keyboardType="url"
       />

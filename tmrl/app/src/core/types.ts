@@ -140,6 +140,8 @@ export interface Exercise {
   muscles: string[];
   equipment: string | null;
   video_url: string | null;
+  /** The same demo by a woman, when the library has one. */
+  video_url_female?: string | null;
   image_url: string | null;
   tips_he: string[];
   tips_en: string[];
