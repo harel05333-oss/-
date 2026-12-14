@@ -6,6 +6,7 @@ const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 export const configured = Boolean(url && key);
+export const supabaseUrl = url;
 
 export const supabase = createClient(url || 'https://not-configured.supabase.co', key || 'not-configured', {
   auth: {

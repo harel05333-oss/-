@@ -1,4 +1,5 @@
 import { formatDistance, formatPace, formatShortTime } from './format';
+import { describeEffort } from './rpe';
 import type {
   AthleteZones,
   Block,
@@ -69,6 +70,7 @@ export function progressionSteps(
   for (let i = 0; i < count; i++) {
     const meters = Math.min(block.segmentMeters, block.totalMeters - i * block.segmentMeters);
     let target: Target = { kind: 'none' };
+    let effort: { min: number; max: number } | undefined;
     if (block.mode === 'pace' && block.startPace) {
       const center = block.startPace - i * (block.stepSec ?? 0);
       const tol = block.toleranceSec ?? DEFAULT_TOLERANCE;
@@ -77,6 +79,7 @@ export function progressionSteps(
       const span = block.toZone - block.fromZone;
       const z = count === 1 ? block.fromZone : block.fromZone + Math.round((i * span) / (count - 1));
       target = { kind: 'zone', zone: z as Zone };
+      effort = ZONE_EFFORT[z as Zone];
     }
     steps.push({
       type: 'step',
@@ -84,10 +87,20 @@ export function progressionSteps(
       kind: 'interval',
       duration: { kind: 'distance', meters },
       target,
+      ...(effort ? { effort } : {}),
     });
   }
   return steps;
 }
+
+/** Usual effort for each zone, used for the segments of a progression by zones. */
+const ZONE_EFFORT: Record<Zone, { min: number; max: number }> = {
+  1: { min: 2, max: 3 },
+  2: { min: 3, max: 4 },
+  3: { min: 5, max: 6 },
+  4: { min: 7, max: 8 },
+  5: { min: 9, max: 9 },
+};
 
 /** Unrolls run blocks into the exact list of steps the player walks through. */
 export function expandRun(blocks: Block[], zones: AthleteZones | null): FlatStep[] {
@@ -101,6 +114,7 @@ export function expandRun(blocks: Block[], zones: AthleteZones | null): FlatStep
         note: node.note,
         rep,
         blockIndex,
+        ...(node.effort ? { rpe: node.effort } : {}),
         ...resolveTarget(node.target, zones),
       });
     } else if (node.type === 'repeat') {
@@ -167,7 +181,9 @@ export function describeTarget(t: Target, locale: Locale, zones?: AthleteZones |
 
 function describeNode(node: RunNode, locale: Locale, zones?: AthleteZones | null): string {
   if (node.type === 'step') {
-    const target = describeTarget(node.target, locale, zones);
+    const target = [describeTarget(node.target, locale, zones), node.effort ? describeEffort(node.effort, locale, false) : '']
+      .filter(Boolean)
+      .join(' ');
     const name = node.kind === 'interval' ? '' : `${STEP_NAMES[locale][node.kind]} `;
     return `${name}${describeDuration(node.duration, locale)}${target ? ` ${target}` : ''}`.trim();
   }

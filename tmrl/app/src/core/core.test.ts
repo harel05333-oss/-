@@ -10,6 +10,7 @@ import { describeSet, expandStrength, volumeKg } from './strength';
 import type { AthleteZones, Block } from './types';
 import { thresholdFrom5k, zonesFromThreshold } from './zones';
 import { starterTemplates } from './starters';
+import { describeEffort } from './rpe';
 
 const zones: AthleteZones = {
   1: { fast: 380, slow: 420 },
@@ -321,5 +322,53 @@ describe('starter templates', () => {
     const kinds = expandRun(ladder.blocks, null).map((s) => s.kind);
     expect(kinds.filter((k) => k === 'interval')).toHaveLength(5);
     expect(kinds.filter((k) => k === 'recovery')).toHaveLength(4);
+  });
+});
+
+describe('effort', () => {
+  it('a step effort reaches the player and the voice cue', () => {
+    const blocks: Block[] = [
+      { type: 'step', id: 'a', kind: 'interval', duration: { kind: 'distance', meters: 400 }, target: { kind: 'none' }, effort: { min: 7, max: 8 } },
+    ];
+    const [s] = expandRun(blocks, null);
+    expect(s.rpe).toEqual({ min: 7, max: 8 });
+    expect(describeRunBlocks(blocks, 'en')[0]).toContain('RPE 7–8');
+    expect(describeEffort({ min: 3, max: 3 }, 'he')).toBe('RPE 3 · קל');
+  });
+
+  it('every starter run step has an effort or a rest', () => {
+    for (const w of starterTemplates()) {
+      for (const s of expandRun(w.blocks, null)) expect(s.rpe || s.kind === 'rest', `${w.title} ${s.kind}`).toBeTruthy();
+    }
+  });
+});
+
+import { items, pickVideo, videoLinks } from '../../../supabase/functions/_shared/musclewiki';
+
+describe('musclewiki links', () => {
+  const exercise = {
+    id: 12,
+    name: 'Barbell Squat',
+    videos: [
+      { url: '/stream/videos/branded/male-barbell-squat-front.mp4', og_image: 'https://x/img.jpg' },
+      { url: '/stream/videos/branded/male-barbell-squat-side.mp4' },
+      { url: 'https://api.musclewiki.com/stream/videos/branded/female-barbell-squat-front.mp4' },
+    ],
+  };
+  it('finds every video link and makes it absolute', () => {
+    const links = videoLinks(exercise);
+    expect(links).toHaveLength(3);
+    expect(links.every((l) => l.startsWith('https://api.musclewiki.com/stream/'))).toBe(true);
+  });
+  it('picks by angle and gender', () => {
+    const links = videoLinks(exercise);
+    expect(pickVideo(links, 'side', 'male')).toContain('male-barbell-squat-side');
+    expect(pickVideo(links, 'front', 'female')).toContain('female-barbell-squat-front');
+    expect(pickVideo(links, 'front', 'male')).toContain('/male-barbell-squat-front');
+  });
+  it('reads search results in any wrapper', () => {
+    expect(items([{ id: 1 }])).toHaveLength(1);
+    expect(items({ results: [{ id: 1 }, { id: 2 }] })).toHaveLength(2);
+    expect(items({ nothing: true })).toHaveLength(0);
   });
 });

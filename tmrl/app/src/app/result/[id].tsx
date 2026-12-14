@@ -8,6 +8,7 @@ import { stepColor } from '../../components/workout-view';
 import type { TrackPoint } from '../../core/engine';
 import { describeDuration, STEP_NAMES } from '../../core/expand';
 import { formatClock, formatDistance, formatPace } from '../../core/format';
+import { describeEffort } from '../../core/rpe';
 import { describeSet } from '../../core/strength';
 import type { Exercise, SetSpec } from '../../core/types';
 import { exerciseName, loadExercises, must, parseRange, type Completed, type PlannedWorkout, type SetLog } from '../../lib/db';
@@ -168,6 +169,7 @@ export default function Result() {
                     {tr('מתוכנן:', 'Plan:')} {describeDuration(s.duration, locale)}
                     {s.pace ? ` · ${formatPace(s.pace.fast)}–${formatPace(s.pace.slow)}` : ''}
                     {s.zone ? ` · Z${s.zone}` : ''}
+                    {s.rpe ? ` · ${describeEffort(s.rpe, locale, false)}` : ''}
                   </T>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>

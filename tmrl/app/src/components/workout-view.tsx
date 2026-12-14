@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { describeDuration, describeTarget, progressionSteps, STEP_NAMES } from '../core/expand';
+import { describeEffort } from '../core/rpe';
 import { describeSet } from '../core/strength';
 import type { AthleteZones, Block, Exercise, Locale, RunNode, StepKind, StrengthBlock } from '../core/types';
 import { exerciseName } from '../lib/db';
@@ -50,7 +51,8 @@ function RunNodeView({ node, zones, depth = 0 }: { node: RunNode; zones: Athlete
   const tr = useTr();
   if (node.type === 'step') {
     const target = describeTarget(node.target, locale, zones);
-    return <StepRow kind={node.kind} text={[describeDuration(node.duration, locale), target].filter(Boolean).join(' · ')} note={node.note} />;
+    const effort = node.effort ? describeEffort(node.effort, locale) : '';
+    return <StepRow kind={node.kind} text={[describeDuration(node.duration, locale), target, effort].filter(Boolean).join(' · ')} note={node.note} />;
   }
   if (node.type === 'repeat') {
     return (

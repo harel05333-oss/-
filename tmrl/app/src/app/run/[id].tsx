@@ -8,6 +8,7 @@ import { stepColor } from '../../components/workout-view';
 import { cueFor } from '../../core/cues';
 import { RunEngine, type EngineEvent } from '../../core/engine';
 import { estimateTotals, expandRun, STEP_NAMES, describeDuration } from '../../core/expand';
+import { describeEffort } from '../../core/rpe';
 import { formatClock, formatDistance, formatPace } from '../../core/format';
 import { loadZones, must, type PlannedWorkout } from '../../lib/db';
 import { useLocale, useTr } from '../../lib/i18n';
@@ -273,10 +274,12 @@ export default function RunScreen() {
               {formatPace(step.pace.fast)}–{formatPace(step.pace.slow)} {tr('לק"מ', '/km')}
               {step.zone ? ` · Z${step.zone}` : ''}
             </T>
+            {step.rpe ? <T kind="small">{describeEffort(step.rpe, locale)}</T> : null}
           </View>
         ) : step?.rpe ? (
           <View style={[s.target, { borderColor: color }]}>
-            <T kind="h2">{tr(`מאמץ ${step.rpe.min}–${step.rpe.max}`, `Effort ${step.rpe.min}–${step.rpe.max}`)}</T>
+            <T kind="small">{tr('יעד מאמץ', 'Effort target')}</T>
+            <T kind="h2">{describeEffort(step.rpe, locale)}</T>
           </View>
         ) : null}
 

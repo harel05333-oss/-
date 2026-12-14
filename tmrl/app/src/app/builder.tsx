@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Alert, Switch, View } from 'react-native';
-import { cloneNode, ItemControls, LadderForm, list, nextRung, NumInput, RunNodeEditor, StrengthBlockEditor } from '../components/builder-parts';
+import { cloneNode, ItemControls, LadderForm, list, nextRung, RpePicker, RunNodeEditor, StrengthBlockEditor } from '../components/builder-parts';
 import { sportLabel } from '../components/bits';
 import { Button, Card, Choice, ErrorText, Field, Loading, Row, Screen, T } from '../components/ui';
 import { formatName } from '../components/workout-view';
@@ -230,12 +230,13 @@ export default function Builder() {
         value={w.category}
         onChange={(category) => setW({ ...w, category })}
       />
-      <Row>
-        <T>{tr('RPE מצופה', 'Target RPE')}</T>
-        <NumInput value={w.targetRpe?.min} onChange={(v) => setW({ ...w, targetRpe: v ? { min: Math.min(10, v), max: Math.max(Math.min(10, v), w.targetRpe?.max ?? v) } : undefined })} />
-        <T>–</T>
-        <NumInput value={w.targetRpe?.max} onChange={(v) => setW({ ...w, targetRpe: v ? { min: Math.min(w.targetRpe?.min ?? v, v), max: Math.min(10, v) } : undefined })} />
-      </Row>
+      <Card>
+        <RpePicker
+          label={tr('מאמץ מצופה לכל האימון – המתאמן ידרג מול זה בסוף', 'Expected effort for the whole workout – the athlete rates against it at the end')}
+          value={w.targetRpe}
+          onChange={(targetRpe) => setW({ ...w, targetRpe })}
+        />
+      </Card>
       <Field label={tr('תיאור (לא חובה)', 'Description (optional)')} value={w.description ?? ''} onChangeText={(description) => setW({ ...w, description })} multiline maxLength={2000} />
       {onCalendar ? (
         <Field label={tr('הערה אישית למתאמן', 'Personal note to the athlete')} value={coachNote} onChangeText={setCoachNote} multiline maxLength={1000} />

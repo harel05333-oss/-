@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { describeDuration, describeTarget, STEP_NAMES } from '../core/expand';
 import { formatClock, parseClock } from '../core/format';
+import { describeEffort, effortColor, type Effort } from '../core/rpe';
 import { step, uid } from '../core/starters';
 import type {
   Duration,
@@ -160,6 +161,68 @@ export function nextRung(s: RunStep): RunStep {
 
 const ZONES: Zone[] = [1, 2, 3, 4, 5];
 
+/**
+ * The 1-10 effort scale as ten boxes. Tap one number for a single value,
+ * a second number for a range (7 then 8 = RPE 7-8); tap the same number again to clear.
+ */
+export function RpePicker({
+  value,
+  onChange,
+  single,
+  label,
+}: {
+  value: Effort | undefined;
+  onChange: (e: Effort | undefined) => void;
+  single?: boolean;
+  label?: string;
+}) {
+  const tr = useTr();
+  const locale = useLocale();
+  const tap = (n: number) => {
+    if (!value) return onChange({ min: n, max: n });
+    if (value.min === n && value.max === n) return onChange(undefined);
+    if (single || value.min !== value.max) return onChange({ min: n, max: n });
+    onChange({ min: Math.min(n, value.min), max: Math.max(n, value.max) });
+  };
+  return (
+    <View style={{ gap: 4 }}>
+      <T kind="small">{label ?? tr('מאמץ (RPE)', 'Effort (RPE)')}</T>
+      <Row gap={4}>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+          const on = value != null && n >= value.min && n <= value.max;
+          return (
+            <Pressable
+              key={n}
+              onPress={() => tap(n)}
+              hitSlop={2}
+              style={{
+                flex: 1,
+                maxWidth: 40,
+                height: 34,
+                borderRadius: radius.sm,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: on ? effortColor(n) : colors.bg,
+                borderWidth: 1,
+                borderColor: on ? effortColor(n) : colors.border,
+              }}
+            >
+              <T style={{ fontWeight: '800', color: on ? '#0a0c10' : colors.textMuted }}>{n}</T>
+            </Pressable>
+          );
+        })}
+      </Row>
+      <T kind="small" style={{ color: value ? effortColor(value.max) : colors.textFaint }}>
+        {value
+          ? describeEffort(value, locale)
+          : single
+            ? tr('לא חובה. לחיצה על מספר.', 'Optional. Tap a number.')
+            : tr('לא חובה. לחיצה על מספר, או על שניים לטווח.', 'Optional. Tap a number, or two for a range.')}
+      </T>
+    </View>
+  );
+}
+
 // --------------------------------------------------------------- run step
 
 /** A step shows as one line ("Interval · 400 m · Z5"); tap it to edit. */
@@ -171,7 +234,15 @@ export function StepEditor({ value, onChange }: { value: RunStep; onChange: (s: 
   const t = value.target;
   const setD = (duration: Duration) => onChange({ ...value, duration });
   const setT = (target: Target) => onChange({ ...value, target });
-  const summary = [STEP_NAMES[locale][value.kind], describeDuration(d, locale), t.kind === 'none' ? '' : describeTarget(t, locale)]
+  const effort: Effort | undefined = t.kind === 'rpe' ? { min: t.min, max: t.max } : value.effort;
+  const setEffort = (e: Effort | undefined) =>
+    onChange({ ...value, effort: e, target: t.kind === 'rpe' ? { kind: 'none' } : t });
+  const summary = [
+    STEP_NAMES[locale][value.kind],
+    describeDuration(d, locale),
+    t.kind === 'none' || t.kind === 'rpe' ? '' : describeTarget(t, locale),
+    effort ? describeEffort(effort, locale, false) : '',
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -218,24 +289,19 @@ export function StepEditor({ value, onChange }: { value: RunStep; onChange: (s: 
           <NumInput label={tr('דק׳ או דק׳:שנ׳', 'min or m:ss')} kind="clock" value={d.seconds} onChange={(v) => setD({ kind: 'time', seconds: v ?? 0 })} width={90} />
         ) : null}
       </Row>
-      <Choice<Target['kind']>
+      <Choice<'none' | 'zone' | 'pace'>
         options={[
-          { value: 'none', label: tr('בלי יעד', 'No target') },
+          { value: 'none', label: tr('בלי קצב', 'No pace') },
           { value: 'zone', label: tr('זון', 'Zone') },
           { value: 'pace', label: tr('קצב', 'Pace') },
-          { value: 'rpe', label: 'RPE' },
         ]}
-        value={t.kind}
+        value={t.kind === 'zone' || t.kind === 'pace' ? t.kind : 'none'}
         onChange={(k) =>
-          setT(
-            k === 'zone'
-              ? { kind: 'zone', zone: value.kind === 'interval' ? 4 : 1 }
-              : k === 'pace'
-                ? { kind: 'pace', fast: 270, slow: 285 }
-                : k === 'rpe'
-                  ? { kind: 'rpe', min: 6, max: 7 }
-                  : { kind: 'none' },
-          )
+          onChange({
+            ...value,
+            effort,
+            target: k === 'zone' ? { kind: 'zone', zone: value.kind === 'interval' ? 4 : 1 } : k === 'pace' ? { kind: 'pace', fast: 270, slow: 285 } : { kind: 'none' },
+          })
         }
       />
       {t.kind === 'zone' ? (
@@ -247,13 +313,8 @@ export function StepEditor({ value, onChange }: { value: RunStep; onChange: (s: 
           <NumInput label={tr('איטי', 'Slow')} kind="clock" value={t.slow} onChange={(v) => setT({ ...t, slow: v ?? 0 })} />
           <T kind="small">{tr('לק"מ', '/km')}</T>
         </Row>
-      ) : t.kind === 'rpe' ? (
-        <Row>
-          <NumInput label={tr('מ-', 'From')} value={t.min} onChange={(v) => setT({ ...t, min: Math.min(10, v ?? 1) })} />
-          <T>–</T>
-          <NumInput label={tr('עד', 'To')} value={t.max} onChange={(v) => setT({ ...t, max: Math.min(10, v ?? 1) })} />
-        </Row>
       ) : null}
+      <RpePicker value={effort} onChange={setEffort} />
       <Field
         value={value.note ?? ''}
         onChangeText={(note) => onChange({ ...value, note: note || undefined })}
@@ -463,12 +524,12 @@ function ExerciseEditor({
       <Row style={styles.wrap}>
         {!timed ? <NumInput label={tr('מנוחה (שנ׳)', 'Rest (s)')} value={value.restSec} onChange={(restSec) => onChange({ ...value, restSec })} width={80} /> : null}
         <NumInput label="RIR" value={value.rir} onChange={(rir) => onChange({ ...value, rir })} width={56} />
-        <NumInput label="RPE" value={value.rpe} onChange={(rpe) => onChange({ ...value, rpe })} width={56} />
         <View style={{ width: 96 }}>
           <T kind="small">{tr('טמפו', 'Tempo')}</T>
           <Field value={value.tempo ?? ''} onChangeText={(tempo) => onChange({ ...value, tempo: tempo || undefined })} placeholder="3-1-1-0" />
         </View>
       </Row>
+      <RpePicker single value={value.rpe ? { min: value.rpe, max: value.rpe } : undefined} onChange={(e) => onChange({ ...value, rpe: e?.min })} />
       <Field value={value.note ?? ''} onChangeText={(note) => onChange({ ...value, note: note || undefined })} placeholder={tr('הערה (לא חובה)', 'Note (optional)')} />
     </View>
   );

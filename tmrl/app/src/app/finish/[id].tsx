@@ -3,14 +3,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Card, ErrorText, Field, Loading, Row, Screen, T } from '../../components/ui';
 import { formatClock, formatDistance, formatPace } from '../../core/format';
+import { RPE_LABELS } from '../../core/rpe';
 import { must, parseRange, type Completed } from '../../lib/db';
 import { useLocale, useTr } from '../../lib/i18n';
 import { sendCompleted } from '../../lib/run/save';
 import { supabase } from '../../lib/supabase';
 import { colors, radius, space } from '../../lib/theme';
 
-const RPE_HE = ['', 'מנוחה כמעט', 'קל מאוד', 'קל', 'נוח', 'בינוני', 'קצת קשה', 'קשה', 'קשה מאוד', 'כמעט מקסימום', 'מקסימום'];
-const RPE_EN = ['', 'Barely moving', 'Very easy', 'Easy', 'Comfortable', 'Moderate', 'Somewhat hard', 'Hard', 'Very hard', 'Near max', 'Max effort'];
 const FEELINGS = ['😫', '😕', '😐', '🙂', '🤩'];
 
 /** Right after a workout: how hard was it, how did it feel, anything for the coach. */
@@ -93,7 +92,7 @@ export default function Finish() {
           );
         })}
       </View>
-      {rpe ? <T kind="muted">{(locale === 'he' ? RPE_HE : RPE_EN)[rpe]}</T> : null}
+      {rpe ? <T kind="muted">{RPE_LABELS[locale][rpe]}</T> : null}
 
       <T kind="h2">{tr('איך הרגשת?', 'How did you feel?')}</T>
       <Row>

@@ -45,6 +45,9 @@ export default function ExerciseScreen() {
           ))}
         </Card>
       ) : null}
+      {profile?.role === 'coach' && ex.musclewiki_id ? (
+        <T kind="small">MuscleWiki #{ex.musclewiki_id}{ex.musclewiki_name ? ` · ${ex.musclewiki_name}` : ''}</T>
+      ) : null}
       {profile?.role === 'coach' ? (
         <Button kind="secondary" title={tr('עריכה', 'Edit')} onPress={() => router.push(`/exercise-edit?id=${ex.id}`)} />
       ) : null}
