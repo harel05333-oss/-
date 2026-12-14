@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "TMRL",
+    "slug": "tmrl",
+    "scheme": "tmrl",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0a0c10",
+    "ios": {
+      "bundleIdentifier": "app.tmrl.coach",
+      "supportsTablet": false,
+      "infoPlist": {
+        "UIBackgroundModes": ["location", "audio"],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "app.tmrl.coach",
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0c10",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["VIBRATE"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-video",
+      "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TMRL uses your location to measure distance and pace during runs.",
+          "locationAlwaysAndWhenInUsePermission": "TMRL keeps measuring your run while the screen is locked.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "motionUsagePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        { "color": "#2563eb" }
+      ]
+    ],
+    "experiments": { "typedRoutes": false },
+    "extra": {
+      "eas": { "projectId": "" }
+    }
+  }
+}
