@@ -1,13 +1,13 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import * as WebBrowser from 'expo-web-browser';
 import { createElement } from 'react';
-import { Image, Platform, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { Exercise } from '../core/types';
 import { parseVideoLink } from '../core/video';
 import { useTr } from '../lib/i18n';
 import { colors, radius } from '../lib/theme';
-import { Button } from './ui';
+import { Button, T } from './ui';
 
 const frame = { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.card } as const;
 
@@ -61,7 +61,20 @@ export function ExerciseVideo({ exercise }: { exercise: Exercise | undefined }) 
   if (!exercise) return null;
   const link = exercise.video_url ? parseVideoLink(exercise.video_url) : null;
   if (link?.kind === 'file') return <FilePlayer url={link.url} />;
-  if (link?.kind === 'youtube' || link?.kind === 'vimeo') return <EmbedPlayer src={link.embed} />;
+  if (link?.kind === 'youtube' || link?.kind === 'vimeo') {
+    // If the owner blocks playback inside apps, the athlete can still open it there.
+    const original = exercise.video_url!;
+    return (
+      <View style={{ gap: 4 }}>
+        <EmbedPlayer src={link.embed} />
+        <Pressable onPress={() => WebBrowser.openBrowserAsync(original)} hitSlop={6}>
+          <T kind="small" style={{ color: colors.textFaint }}>
+            {link.kind === 'vimeo' ? tr('לא מתנגן? פתח ב-Vimeo', "Won't play? Open in Vimeo") : tr('לא מתנגן? פתח ביוטיוב', "Won't play? Open in YouTube")}
+          </T>
+        </Pressable>
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 8 }}>
       {exercise.image_url ? <Image source={{ uri: exercise.image_url }} style={frame} resizeMode="contain" /> : null}
