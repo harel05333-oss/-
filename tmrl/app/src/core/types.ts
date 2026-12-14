@@ -134,9 +134,6 @@ export interface Exercise {
   id: string;
   /** null = the shared starter library. */
   coach_id?: string | null;
-  /** The matching exercise in the MuscleWiki video library, if linked. */
-  musclewiki_id?: number | null;
-  musclewiki_name?: string | null;
   name_he: string;
   name_en: string;
   categories: string[];

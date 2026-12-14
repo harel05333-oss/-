@@ -1,6 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { NumInput } from '../components/builder-parts';
 import { Button, Card, Chip, ErrorText, Field, Loading, Row, Screen, T, styles } from '../components/ui';
 import type { Exercise } from '../core/types';
 import { CATEGORY_NAMES, EXERCISE_CATEGORIES } from '../lib/categories';
@@ -25,7 +24,6 @@ export default function ExerciseEdit() {
   const [shared, setShared] = useState(false);
   const [f, setF] = useState({ name_he: '', name_en: '', muscles: '', equipment: '', video_url: '', image_url: '', tips_he: '', tips_en: '' });
   const [cats, setCats] = useState<string[]>([]);
-  const [mwId, setMwId] = useState<number | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -46,7 +44,6 @@ export default function ExerciseEdit() {
           tips_en: e.tips_en.join('\n'),
         });
         setCats(e.categories);
-        setMwId(e.musclewiki_id ?? undefined);
       }
       setLoaded(true);
     });
@@ -79,7 +76,6 @@ export default function ExerciseEdit() {
       image_url: url(f.image_url),
       tips_he: lines(f.tips_he),
       tips_en: lines(f.tips_en),
-      musclewiki_id: mwId ?? null,
     } satisfies Omit<Exercise, 'id'>;
     setSaving(true);
     setError(null);
@@ -134,18 +130,12 @@ export default function ExerciseEdit() {
       <Field label={tr('שרירים (מופרדים בפסיק)', 'Muscles (comma separated)')} value={f.muscles} onChangeText={set('muscles')} />
       <Field label={tr('ציוד', 'Equipment')} value={f.equipment} onChangeText={set('equipment')} />
       <Field
-        label={tr('קישור לסרטון (mp4 מתנגן בתוך האפליקציה, יוטיוב נפתח בדפדפן)', 'Video link (mp4 plays in the app, YouTube opens the browser)')}
+        label={tr('קישור לסרטון (יוטיוב, Vimeo או mp4 – מתנגן בתוך האפליקציה)', 'Video link (YouTube, Vimeo or mp4 – plays in the app)')}
         value={f.video_url}
         onChangeText={set('video_url')}
         autoCapitalize="none"
         keyboardType="url"
       />
-      <Row>
-        <NumInput label={tr('מספר תרגיל ב-MuscleWiki', 'MuscleWiki exercise number')} value={mwId} onChange={setMwId} width={200} />
-      </Row>
-      <T kind="small">
-        {tr('נמלא אוטומטית ב"חבר סרטונים". אם הסרטון לא נכון, אפשר לתקן את המספר כאן.', 'Filled by "Link videos". If the video is wrong, fix the number here.')}
-      </T>
       <Field label={tr('קישור לתמונה', 'Image link')} value={f.image_url} onChangeText={set('image_url')} autoCapitalize="none" keyboardType="url" />
       <Field label={tr('דגשים בעברית (שורה לכל דגש)', 'Tips in Hebrew (one per line)')} value={f.tips_he} onChangeText={set('tips_he')} multiline />
       <Field label={tr('דגשים באנגלית (שורה לכל דגש)', 'Tips in English (one per line)')} value={f.tips_en} onChangeText={set('tips_en')} multiline />

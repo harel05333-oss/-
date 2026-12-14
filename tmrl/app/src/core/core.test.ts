@@ -343,32 +343,33 @@ describe('effort', () => {
   });
 });
 
-import { items, pickVideo, videoLinks } from '../../../supabase/functions/_shared/musclewiki';
 
-describe('musclewiki links', () => {
-  const exercise = {
-    id: 12,
-    name: 'Barbell Squat',
-    videos: [
-      { url: '/stream/videos/branded/male-barbell-squat-front.mp4', og_image: 'https://x/img.jpg' },
-      { url: '/stream/videos/branded/male-barbell-squat-side.mp4' },
-      { url: 'https://api.musclewiki.com/stream/videos/branded/female-barbell-squat-front.mp4' },
-    ],
-  };
-  it('finds every video link and makes it absolute', () => {
-    const links = videoLinks(exercise);
-    expect(links).toHaveLength(3);
-    expect(links.every((l) => l.startsWith('https://api.musclewiki.com/stream/'))).toBe(true);
+import { parseVideoLink } from './video';
+
+describe('video links', () => {
+  it('reads every common YouTube form', () => {
+    for (const l of [
+      'https://www.youtube.com/watch?v=aclHkVaku9U',
+      'https://youtu.be/aclHkVaku9U?t=3',
+      'https://m.youtube.com/watch?v=aclHkVaku9U&list=x',
+      'https://www.youtube.com/shorts/aclHkVaku9U',
+      'https://www.youtube.com/embed/aclHkVaku9U',
+    ]) {
+      const v = parseVideoLink(l);
+      expect(v.kind, l).toBe('youtube');
+      if (v.kind === 'youtube') expect(v.embed).toContain('/embed/aclHkVaku9U?autoplay=1&mute=1&loop=1&playlist=aclHkVaku9U');
+    }
   });
-  it('picks by angle and gender', () => {
-    const links = videoLinks(exercise);
-    expect(pickVideo(links, 'side', 'male')).toContain('male-barbell-squat-side');
-    expect(pickVideo(links, 'front', 'female')).toContain('female-barbell-squat-front');
-    expect(pickVideo(links, 'front', 'male')).toContain('/male-barbell-squat-front');
+  it('reads Vimeo, including unlisted links', () => {
+    const a = parseVideoLink('https://vimeo.com/123456789');
+    expect(a.kind === 'vimeo' && a.embed.startsWith('https://player.vimeo.com/video/123456789?autoplay=1')).toBe(true);
+    const b = parseVideoLink('https://vimeo.com/123456789/abcdef1234');
+    expect(b.kind === 'vimeo' && b.embed.includes('h=abcdef1234')).toBe(true);
+    expect(parseVideoLink('https://player.vimeo.com/video/42?h=ff').kind).toBe('vimeo');
   });
-  it('reads search results in any wrapper', () => {
-    expect(items([{ id: 1 }])).toHaveLength(1);
-    expect(items({ results: [{ id: 1 }, { id: 2 }] })).toHaveLength(2);
-    expect(items({ nothing: true })).toHaveLength(0);
+  it('plays files directly and leaves the rest for the browser', () => {
+    expect(parseVideoLink('https://x.test/a.mp4').kind).toBe('file');
+    expect(parseVideoLink('https://example.com/page').kind).toBe('other');
+    expect(parseVideoLink('not a link').kind).toBe('other');
   });
 });

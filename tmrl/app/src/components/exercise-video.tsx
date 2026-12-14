@@ -1,79 +1,71 @@
-import { useVideoPlayer, VideoView, type VideoSource } from 'expo-video';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useState } from 'react';
-import { Image, View } from 'react-native';
+import { createElement } from 'react';
+import { Image, Platform, View } from 'react-native';
+import { WebView } from 'react-native-webview';
 import type { Exercise } from '../core/types';
+import { parseVideoLink } from '../core/video';
 import { useTr } from '../lib/i18n';
-import { supabase, supabaseUrl } from '../lib/supabase';
 import { colors, radius } from '../lib/theme';
-import { Button, Choice, T } from './ui';
+import { Button } from './ui';
 
-const isFile = (url: string) => /\.(mp4|m3u8|mov|webm)(\?|$)/i.test(url);
+const frame = { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.card } as const;
 
-function Player({ source }: { source: VideoSource }) {
-  const player = useVideoPlayer(source, (p) => {
+function FilePlayer({ url }: { url: string }) {
+  const player = useVideoPlayer(url, (p) => {
     p.loop = true;
     p.muted = true;
     p.play();
   });
-  return (
-    <VideoView
-      player={player}
-      style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.card }}
-      contentFit="contain"
-      nativeControls={false}
-    />
-  );
+  return <VideoView player={player} style={frame} contentFit="contain" nativeControls={false} />;
 }
 
-/** A MuscleWiki demo, streamed through our server so the library key stays secret. */
-function MuscleWikiPlayer({ exercise }: { exercise: Exercise }) {
-  const tr = useTr();
-  const [angle, setAngle] = useState<'front' | 'side'>('front');
-  const [token, setToken] = useState<string | null>(null);
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setToken(data.session?.access_token ?? null));
-  }, []);
-  if (!token) return <View style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.card }} />;
-  const uri = `${supabaseUrl}/functions/v1/musclewiki?exercise=${encodeURIComponent(exercise.id)}&angle=${angle}&token=${encodeURIComponent(token)}`;
+/**
+ * A YouTube or Vimeo embed, inside the app. On phones it sits in a WebView with
+ * a real origin (YouTube refuses to play in a page without one).
+ */
+function EmbedPlayer({ src }: { src: string }) {
+  if (Platform.OS === 'web') {
+    return (
+      <View style={frame}>
+        {createElement('iframe', {
+          src,
+          style: { width: '100%', height: '100%', border: 0 },
+          allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+          allowFullScreen: true,
+        })}
+      </View>
+    );
+  }
+  const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#111827}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>`;
   return (
-    <View style={{ gap: 6 }}>
-      <Player key={angle} source={{ uri, headers: { Authorization: `Bearer ${token}` }, contentType: 'progressive' }} />
-      <Choice
-        options={[
-          { value: 'front', label: tr('מלפנים', 'Front') },
-          { value: 'side', label: tr('מהצד', 'Side') },
-        ]}
-        value={angle}
-        onChange={setAngle}
+    <View style={frame}>
+      <WebView
+        source={{ html, baseUrl: 'https://tmrl.app' }}
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        allowsFullscreenVideo
+        scrollEnabled={false}
+        style={{ backgroundColor: colors.card }}
       />
-      <T kind="small" style={{ color: colors.textFaint }}>
-        {tr('סרטון: MuscleWiki.com', 'Video: MuscleWiki.com')}
-      </T>
     </View>
   );
 }
 
 /**
- * The exercise demo. A MuscleWiki-linked exercise streams its studio video;
- * a direct video file plays inline (looped, muted); any other link opens in the browser.
+ * The exercise demo. YouTube, Vimeo and video files play inside the app, muted,
+ * on a loop. Any other link opens in the browser.
  */
 export function ExerciseVideo({ exercise }: { exercise: Exercise | undefined }) {
   const tr = useTr();
   if (!exercise) return null;
-  const url = exercise.video_url;
-  if (url && isFile(url)) return <Player source={url} />;
-  if (exercise.musclewiki_id && supabaseUrl) return <MuscleWikiPlayer exercise={exercise} />;
+  const link = exercise.video_url ? parseVideoLink(exercise.video_url) : null;
+  if (link?.kind === 'file') return <FilePlayer url={link.url} />;
+  if (link?.kind === 'youtube' || link?.kind === 'vimeo') return <EmbedPlayer src={link.embed} />;
   return (
     <View style={{ gap: 8 }}>
-      {exercise.image_url ? (
-        <Image
-          source={{ uri: exercise.image_url }}
-          style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.card }}
-          resizeMode="contain"
-        />
-      ) : null}
-      {url ? <Button kind="secondary" title={tr('▶ צפה בסרטון', '▶ Watch video')} onPress={() => WebBrowser.openBrowserAsync(url)} /> : null}
+      {exercise.image_url ? <Image source={{ uri: exercise.image_url }} style={frame} resizeMode="contain" /> : null}
+      {link ? <Button kind="secondary" title={tr('▶ צפה בסרטון', '▶ Watch video')} onPress={() => WebBrowser.openBrowserAsync(link.url)} /> : null}
     </View>
   );
 }
