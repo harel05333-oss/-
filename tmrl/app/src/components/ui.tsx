@@ -117,12 +117,12 @@ export function Button({
 
 export function Field({ label, ...props }: TextInputProps & { label?: string }) {
   return (
-    <View style={{ gap: space.xs, flexGrow: 1 }}>
+    <View style={{ gap: space.xs, flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 }}>
       {label ? <T kind="small">{label}</T> : null}
       <TextInput
         placeholderTextColor={colors.textFaint}
         {...props}
-        style={[styles.input, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style]}
+        style={[styles.input, { minWidth: 0 }, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style]}
       />
     </View>
   );

@@ -373,3 +373,14 @@ describe('video links', () => {
     expect(parseVideoLink('not a link').kind).toBe('other');
   });
 });
+
+describe('formatDistance', () => {
+  it('drops trailing zeros and a bare dot', async () => {
+    const { formatDistance } = await import('./format');
+    expect(formatDistance(44040)).toBe('44 km');
+    expect(formatDistance(7420)).toBe('7.42 km');
+    expect(formatDistance(7400)).toBe('7.4 km');
+    expect(formatDistance(10500)).toBe('10.5 km');
+    expect(formatDistance(800)).toBe('800 m');
+  });
+});

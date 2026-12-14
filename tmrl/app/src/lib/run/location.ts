@@ -42,7 +42,34 @@ export function onSamples(l: Listener | null) {
 
 export type TrackingResult = 'ok' | 'denied' | 'no-background';
 
+// Demo build: a runner going round Park HaYarkon at about 5:00/km, one fix a second.
+const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+let demoTimer: ReturnType<typeof setInterval> | null = null;
+
+function startDemoTrack() {
+  if (demoTimer) clearInterval(demoTimer);
+  let dist = 0;
+  demoTimer = setInterval(() => {
+    dist += 3.2 + Math.random() * 0.4;
+    const th = (dist / 3200) * 2 * Math.PI;
+    const sample: GpsSample = {
+      t: Date.now(),
+      lat: 32.1005 + 0.0045 * Math.sin(th),
+      lon: 34.8085 + 0.0062 * Math.cos(th),
+      alt: 12 + 6 * Math.sin(2 * th),
+      accuracy: 5,
+    };
+    if (listener) listener([sample]);
+    else pending.push(sample);
+  }, 1000);
+}
+
 export async function startTracking(notificationTitle: string, notificationBody: string): Promise<TrackingResult> {
+  if (DEMO) {
+    pending = [];
+    startDemoTrack();
+    return 'ok';
+  }
   if (Platform.OS === 'web') return 'denied';
   const fg = await Location.requestForegroundPermissionsAsync();
   if (fg.status !== 'granted') return 'denied';
@@ -70,10 +97,17 @@ export async function startTracking(notificationTitle: string, notificationBody:
 }
 
 export async function stopTracking() {
+  if (demoTimer) {
+    clearInterval(demoTimer);
+    demoTimer = null;
+    pending = [];
+    return;
+  }
   if (Platform.OS === 'web') return;
   if (await Location.hasStartedLocationUpdatesAsync(RUN_TASK).catch(() => false)) {
     await Location.stopLocationUpdatesAsync(RUN_TASK);
   }
-  onSamples(null);
+  // The listener belongs to the run screen, which removes it itself. Clearing it
+  // here cut the screen off whenever it restarted tracking.
   pending = [];
 }

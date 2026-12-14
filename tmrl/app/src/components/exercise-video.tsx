@@ -25,7 +25,24 @@ function FilePlayer({ url }: { url: string }) {
  * A YouTube or Vimeo embed, inside the app. On phones it sits in a WebView with
  * a real origin (YouTube refuses to play in a page without one).
  */
-function EmbedPlayer({ src }: { src: string }) {
+function EmbedPlayer({ src, original, label }: { src: string; original: string; label: string }) {
+  if (Platform.OS === 'web' && process.env.EXPO_PUBLIC_DEMO === '1') {
+    // The demo page may not embed other sites, so it links out instead.
+    return (
+      <View style={[frame, { alignItems: 'center', justifyContent: 'center' }]}>
+        {createElement(
+          'a',
+          {
+            href: original,
+            target: '_blank',
+            rel: 'noopener',
+            style: { color: '#fff', fontSize: 18, fontWeight: 700, textDecoration: 'none', padding: 16, textAlign: 'center', fontFamily: 'system-ui, sans-serif' },
+          },
+          `▶ ${label}`,
+        )}
+      </View>
+    );
+  }
   if (Platform.OS === 'web') {
     return (
       <View style={frame}>
@@ -107,7 +124,12 @@ export function ExerciseVideo({ exercise }: { exercise: Exercise | undefined }) 
     return (
       <View style={{ gap: 4 }}>
         {switcher}
-        <EmbedPlayer key={link.embed} src={link.embed} />
+        <EmbedPlayer
+          key={link.embed}
+          src={link.embed}
+          original={original}
+          label={link.kind === 'vimeo' ? tr('צפה בסרטון ב-Vimeo', 'Watch on Vimeo') : tr('צפה בסרטון ביוטיוב', 'Watch on YouTube')}
+        />
         <Pressable onPress={() => WebBrowser.openBrowserAsync(original)} hitSlop={6}>
           <T kind="small" style={{ color: colors.textFaint }}>
             {link.kind === 'vimeo' ? tr('לא מתנגן? פתח ב-Vimeo', "Won't play? Open in Vimeo") : tr('לא מתנגן? פתח ביוטיוב', "Won't play? Open in YouTube")}

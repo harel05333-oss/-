@@ -24,7 +24,7 @@ export function formatDistance(meters: number, locale: Locale = 'en'): string {
   const m = locale === 'he' ? "מ'" : 'm';
   if (meters < 1000) return `${Math.round(meters)} ${m}`;
   const v = meters / 1000;
-  const txt = Number.isInteger(v) ? String(v) : v.toFixed(v < 10 ? 2 : 1).replace(/0$/, '');
+  const txt = Number.isInteger(v) ? String(v) : v.toFixed(v < 10 ? 2 : 1).replace(/\.?0+$/, '');
   return `${txt} ${km}`;
 }
 

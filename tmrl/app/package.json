@@ -44,7 +44,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo && python3 -I scripts/pack-demo.py dist-demo ../demo-page/index.html"
   },
   "private": true
 }

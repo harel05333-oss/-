@@ -1,5 +1,5 @@
 import { getLocales } from 'expo-localization';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import { I18nManager, Platform } from 'react-native';
 import type { Locale } from '../core/types';
 
@@ -12,6 +12,7 @@ export type Tr = (he: string, en: string) => string;
 const LocaleContext = createContext<Locale>('he');
 
 export function deviceLocale(): Locale {
+  if (process.env.EXPO_PUBLIC_DEMO === '1') return 'he';
   return getLocales()[0]?.languageCode === 'he' ? 'he' : 'en';
 }
 
@@ -25,7 +26,8 @@ export function useLocale(): Locale {
 
 export function useTr(): Tr {
   const locale = useLocale();
-  return (he, en) => (locale === 'he' ? he : en);
+  // Stable between renders: screens list it in effect dependencies.
+  return useCallback((he: string, en: string) => (locale === 'he' ? he : en), [locale]);
 }
 
 /**
