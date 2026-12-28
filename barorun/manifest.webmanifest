@@ -1,0 +1,12 @@
+{
+  "name": "barorun – משפרים בר-אור",
+  "short_name": "barorun",
+  "description": "תוכנית ריצה אישית לשיפור תוצאת בר-אור",
+  "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#b8341c", "theme_color": "#b8341c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

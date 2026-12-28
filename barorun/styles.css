@@ -1,0 +1,93 @@
+/* צבעי מסלול ריצה: אדום טרטן, ירוק דשא, קווים לבנים. Barlow Condensed למספרים, Karantina לכותרות, Heebo לטקסט. */
+:root { color-scheme: light dark;
+  --track: #b8341c; --track-deep: #8f2512; --grass: #1f6b45; --sun: #ffd84a;
+  --bg: light-dark(#ffffff, #17100e); --ink: light-dark(#1f1310, #fbf1ee); --soft: light-dark(#6a5650, #c9b3ac);
+  --panel: light-dark(#fbeae5, #271a16); --line: light-dark(#ecd3cb, #45302a); --accent: light-dark(#b8341c, #ff8a6e); --ok: light-dark(#1f6b45, #7fd3a6);
+  --display: "Barlow Condensed", Karantina, "Arial Narrow", Heebo, sans-serif; }
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html { -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Heebo, system-ui, Arial, sans-serif; overflow-x: clip; -webkit-tap-highlight-color: transparent }
+h1, h2, h3, p, ul, dl, dd, fieldset { margin: 0; padding: 0; border: 0 }
+h1, h2, .big { font-family: var(--display); font-weight: 700; line-height: 1; text-wrap: balance }
+h1 { font-size: 46px } h2 { font-size: 34px } h3 { font-size: 17px; font-weight: 700 }
+.wrap { max-width: 620px; margin: 0 auto; padding-inline: max(18px, env(safe-area-inset-left, 0px)) max(18px, env(safe-area-inset-right, 0px)) }
+main.wrap { display: grid; gap: 30px; padding-block: 24px 120px }
+section { display: grid; gap: 12px }
+.soft { color: var(--soft) } .small { font-size: 14px } .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block }
+.num { font-variant-numeric: tabular-nums }
+
+header.top { background: var(--track); color: #fff; padding-top: env(safe-area-inset-top, 0px) }
+.top h1 { padding-block: 26px 22px }
+.brand { font: 700 30px/1 var(--display); direction: ltr; display: block; text-align: center; padding-top: 16px }
+.oval { display: block; width: 100%; max-width: 560px; margin: 0 auto }
+.oval text { font-family: var(--display); font-weight: 700; fill: #fff; text-anchor: middle }
+.oval .cap { font: 500 15px Heebo, sans-serif }
+.pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; padding-block: 4px 20px }
+.pair dt { font-size: 14px } .pair dd { font: 700 34px/1 var(--display) }
+.pair div { display: flex; flex-direction: column-reverse; gap: 4px }
+
+button, .btn { font: inherit; color: inherit; cursor: pointer }
+.btn { display: flex; align-items: center; justify-content: center; min-height: 54px; width: 100%; padding: 12px 20px; border: 0; border-radius: 8px; background: var(--track); color: #fff; font-weight: 700; font-size: 17px; text-decoration: none }
+.btn.alt { background: var(--panel); color: var(--ink) } .btn.white { background: #fff; color: #8f2512 }
+.btn:active { transform: translateY(1px) }
+.link { background: none; border: 0; padding: 10px 0; min-height: 44px; color: var(--accent); font-weight: 700; text-align: start; text-decoration: underline; text-underline-offset: 3px }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; box-shadow: 0 0 0 2px #1f1310 }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.note { background: var(--panel); border-radius: 8px; padding: 14px 16px }
+.note b { display: block }
+
+.steps { list-style: none; display: grid; border-top: 1px solid var(--line) }
+.steps li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+.steps .work { font-weight: 700; color: var(--accent) }
+
+.week { display: grid; gap: 2px }
+.week > h3 { display: flex; justify-content: space-between; padding: 10px 0 6px }
+.day { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: start; background: none; border: 0; border-top: 1px solid var(--line); padding: 11px 0; min-height: 60px }
+.day > span:first-child { font-size: 14px; color: var(--soft); line-height: 1.3 }
+.day small { display: block; color: var(--soft); font-size: 14px } .day em { font-style: normal; font-size: 14px; font-weight: 700 }
+.day.now { background: var(--panel); border-radius: 8px; padding-inline: 12px; border-color: transparent }
+.day .done { color: var(--ok) } .day.test b { color: var(--accent) }
+
+form { display: grid; gap: 26px }
+legend, .lab { font-weight: 700; font-size: 17px; padding: 0; margin-bottom: 10px; display: block }
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px } .opts.one { grid-template-columns: minmax(0, 1fr) }
+.opts.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px } .opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.opts label { position: relative; display: block } .opts input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer }
+.opts input + span { display: grid; align-content: center; min-height: 52px; padding: 8px 14px; border-radius: 8px; background: var(--panel); border: 2px solid transparent; font-weight: 500; line-height: 1.3 }
+.opts.seven input + span, .opts.three input + span { text-align: center; padding-inline: 2px }
+.opts small { color: var(--soft); font-size: 14px; font-weight: 400 }
+.opts input:checked + span { border-color: var(--track); background: var(--track); color: #fff } .opts input:checked + span small { color: #fff }
+.opts input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px }
+.time { display: flex; gap: 8px; align-items: end; direction: ltr; justify-content: flex-end } .time label { display: grid; gap: 4px; font-size: 14px; text-align: center } .time i { font: 700 40px/54px var(--display) }
+input[type=number], input[type=date] { font: inherit; font-size: 18px; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; min-height: 54px; padding: 8px 12px; width: 100% }
+.time input { width: 92px !important; text-align: center; font: 700 32px/1 var(--display) !important }
+.check { display: flex; gap: 12px; align-items: flex-start } .check input { width: 24px; height: 24px; flex: none; accent-color: var(--track) }
+.err { color: var(--accent); font-weight: 700 } .err:empty { display: none }
+.prog { height: 6px; background: rgba(255, 255, 255, .3) } .prog i { display: block; height: 100%; background: #fff }
+
+.bars { display: grid; gap: 14px } .bars .r { display: grid; gap: 5px } .bars .r > div:first-child { display: flex; justify-content: space-between }
+.bar { height: 26px; background: var(--panel); border-radius: 4px; position: relative } .bar i { display: block; height: 100%; background: var(--track); border-radius: 4px } .goal .bar i { background: var(--grass) }
+.chart { width: 100%; height: 230px; display: block; overflow: visible } .chart text { font: 500 14px Heebo, sans-serif; fill: var(--ink) }
+
+.moves { display: grid; gap: 26px } .move { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; align-items: center }
+.fig { width: 100%; aspect-ratio: 1; background: var(--grass); border-radius: 8px; display: block } .fig path { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round } .fig .far { stroke: #9fc9b2 } .fig circle { fill: #fff } .fig line { stroke: #9fc9b2; stroke-width: 2 }
+.move ul { padding-inline-start: 18px }
+details { border-top: 1px solid var(--line) } details:last-of-type { border-bottom: 1px solid var(--line) } summary { padding: 14px 0; font-weight: 700; cursor: pointer; min-height: 48px } details p { padding-bottom: 14px }
+
+#nav { position: fixed; inset: auto 0 0; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 5 }
+#nav div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 620px; margin: 0 auto }
+#nav button { background: none; border: 0; min-height: 60px; font-size: 14px; color: var(--soft); display: grid; place-content: center; justify-items: center; gap: 3px; padding: 4px 0 }
+#nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+#nav [aria-current] { color: var(--accent); font-weight: 700 }
+
+#player { position: fixed; inset: 0; z-index: 20; background: var(--grass); color: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px)); overflow-y: auto }
+#player.work { background: var(--track) }
+#player .bar2 { display: flex; justify-content: space-between; align-items: center } #player .bar2 button { background: none; border: 0; min-height: 44px; font-weight: 700; padding: 0 4px }
+#player .mid { display: grid; align-content: center; justify-items: center; text-align: center; gap: 10px } #player .clock { font: 700 clamp(110px, 38vw, 180px)/.85 var(--display); direction: ltr }
+#player .fig { width: 170px; background: transparent } #player .go { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 10px } #player .go .btn { padding-inline: 6px } #player .btn.ghost { background: rgba(0, 0, 0, .25); color: #fff }
+
+dialog { border: 0; border-radius: 14px; padding: 24px 20px; background: var(--bg); color: var(--ink); width: min(560px, calc(100vw - 24px)); max-height: 86vh; overflow-y: auto } dialog::backdrop { background: rgba(20, 8, 4, .65) }
+dialog > div { display: grid; gap: 18px }
+@media (prefers-reduced-motion: no-preference) { #player { transition: background-color .25s } }

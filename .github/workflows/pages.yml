@@ -1,13 +1,14 @@
 # Publishes the runner nutrition site (nutrition/) and the TEAM HAREL page
 # (team-harel/) to the gh-pages branch, which GitHub Pages serves at
 # https://harel05333-oss.github.io/-/ and https://harel05333-oss.github.io/-/team-harel/,
-# and the virtual races app (races/) at https://harel05333-oss.github.io/-/races/
+# and the virtual races app (races/) at https://harel05333-oss.github.io/-/races/,
+# and the barorun training app (barorun/) at https://harel05333-oss.github.io/-/barorun/
 name: Deploy site
 
 on:
   push:
     branches: [main]
-    paths: ["nutrition/**", "team-harel/**", "races/**", ".github/workflows/pages.yml"]
+    paths: ["nutrition/**", "team-harel/**", "races/**", "barorun/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +31,9 @@ jobs:
           cp -r team-harel _site/team-harel
           # Virtual races app (runner page + admin page), served at /races/
           cp -r races _site/races
+          # barorun training app, served at /barorun/
+          cp -r barorun _site/barorun
+          rm -rf _site/barorun/tests
           find _site -name '*.md' -delete
           touch _site/.nojekyll
       - name: Push to gh-pages
