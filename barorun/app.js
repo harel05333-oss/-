@@ -53,7 +53,7 @@
       const tg = ((cat(o.cat).targets || {})[o.sex] || {})[o.dist] || [], cur = o.have === 'yes' ? E.convert(o.rsec, o.rdist, o.dist) : null;
       if (!o.goal) o.goal = Math.round(tg.length ? tg[0].sec : cur ? cur * 0.94 : 0) || null;
       body = `<h1>היעד</h1>|<label><span class="lab">תאריך המבחן</span><input type="date" id="tdate" min="${E.add(now(), 3)}" max="${E.add(now(), 182)}" value="${o.testDate || ''}"></label>
-        <div><span class="lab">זמן היעד ל-${o.dist} מטר</span>${tg.length ? `<div class="opts" style="margin-bottom:14px">${tg.map(x => opt('tg', x.sec, `${x.name} ${T(x.sec)}`, '', o.goal === x.sec)).join('')}</div>` : ''}${timeIn('g', o.goal)}
+        <div><span class="lab">${o.have === 'zero' ? `זמן היעד בהמשך, אחרי שרצים ברצף` : `זמן היעד ל-${o.dist} מטר`}</span>${tg.length ? `<div class="opts" style="margin-bottom:14px">${tg.map(x => opt('tg', x.sec, `${x.name} ${T(x.sec)}`, '', o.goal === x.sec)).join('')}</div>` : ''}${timeIn('g', o.goal)}
         <p class="small soft" style="margin-top:12px">${tg.length ? tg.map(x => tg.length > 1 ? `${x.name}: ${D.SRC[x.src]}` : D.SRC[x.src]).join('<br>') : `לא מצאנו סף שפורסם עבור ${cat(o.cat).name}. בררו מול הגורם שבוחן אתכם והזינו את הזמן.`}</p></div>`;
     }
     if (st === 4) body = `<h1>מתי מתאמנים</h1>|<fieldset><legend>באילו ימים? בין 2 ל-5</legend><div class="opts seven">${['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map((d, i) => `<label><input type="checkbox" name="days" value="${i}" aria-label="${DAYS[i]}" ${o.days.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset>
@@ -111,7 +111,7 @@
     const wk = Math.min(plan.weeks, Math.floor(E.diff(p.start, t) / 7) + 1), over = left < 0;
     const official = S.results.find(r => r.kind === 'official' && r.date >= p.testDate);
     return `<header class="top"><div class="wrap"><span class="brand">barorun</span></div>${oval(total ? 1 - Math.max(left, 0) / total : 1, Math.max(left, 0), left === 1 ? 'יום למבחן' : over ? 'המבחן עבר' : 'ימים למבחן')}
-      <dl class="pair wrap"><div><dt>היום</dt><dd>${cur ? T(cur) : 'מתחילים'}</dd></div><div><dt>היעד</dt><dd>${T(p.goal)}</dd></div><div><dt>שבוע</dt><dd>${wk} מתוך ${plan.weeks}</dd></div></dl></header>
+      <dl class="pair wrap"><div><dt>היום</dt><dd>${cur ? T(cur) : 'מתחילים'}</dd></div><div><dt>היעד</dt><dd>${p.level === 'zero' ? 'לרוץ ברצף' : T(p.goal)}</dd></div><div><dt>שבוע</dt><dd>${wk} מתוך ${plan.weeks}</dd></div></dl></header>
       <main class="wrap">${over ? `<section><h2>איך היה המבחן?</h2><p>${official ? 'התוצאה נשמרה. אפשר לקבוע מבחן ויעד חדשים.' : 'הזינו את התוצאה, ואז אפשר לקבוע יעד חדש.'}</p>${official ? '' : '<button class="btn" data-a="enter">הזנת תוצאה</button>'}<button class="btn alt" data-a="edit">יעד חדש</button></section>`
         : S.pain && plan.painPaused ? `<section><h2>מנוחה עד שהכאב עובר</h2><p>${S.pain.level === 'serious' ? 'לא רצים עד שרופא מאשר.' : `חוזרים ב-${date(plan.painBack)} עם שבוע קל. אם עדיין כואב, פונים לרופא.`}</p><button class="btn alt" data-a="resume">הכאב עבר, חוזרים</button></section>`
         : s ? workout(s, true) : `<section><h2>היום נחים</h2><p>ההתאוששות היא חלק מהתוכנית. הליכה קלה או מתיחות זה מספיק.</p></section>`}

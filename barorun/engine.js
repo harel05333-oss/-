@@ -5,8 +5,8 @@
     pace: { fast: 0.95, race: 1.0, tempo: 1.09, easyFrom: 1.30, easyTo: 1.45 },
     // תחושת מאמץ לפי נשימה. לא עובדים עם דופק.
     feel: { easy: 'נשימה קלה, אפשר לדבר', tempo: 'מתחיל להיות קשה לנשום', race: 'נושמים כבד ומאומץ', hill: 'קשה לנשום, אבל בשליטה' },
-    reps400: { rest: 2, min: { 20: 4, 30: 5, 45: 6 }, max: 10 },     // אינטרוולים: בעיקר 400 מטר
-    reps800: { rest: 2.5, min: { 20: 2, 30: 3, 45: 3 }, max: 5, everyWeeks: 3 }, // 800 רק פעם בשלושה שבועות של בנייה
+    // אינטרוולים של 400: בכל מחזור מעלים רק דבר אחד, או חזרות או קיצור מנוחה
+    reps400: { min: 4, start: 8, rest: 2, addReps: [0, 1, 2], cutRest: [2, 1.5, 1], light: 0.75, taper: 0.6 },
     peakWeeks: 1, buildMax: 8, buildShare: 0.55, // חלוקה לתקופות מיום המבחן אחורה. מה שנשאר הוא בסיס
     warmMin: { 20: 3, 30: 6, 45: 8 },          // ריצה קלה לפני התרגילים בחימום
     coolMin: { 20: 3, 30: 4, 45: 6 },
@@ -106,9 +106,14 @@
       const rw = `${n} × ${minText(r)} ריצה, ${minText(w)} הליכה`;
       s = { title: kind === 'cont' ? 'ריצה רצופה' : 'ריצה והליכה', why: 'לאט, בקצב שאפשר לדבר בו. אם מתנשפים, מאטים. מהירות תגיע אחר כך.', main: kind === 'cont' ? `${minText(cont)} ברצף${n ? ` ואז ${rw}` : ''}` : rw, steps };
     } else if (type === 'intervals') {
-      const d = o.long && m > 20 ? 800 : 400, r = d === 800 ? RULES.reps800 : RULES.reps400, min = z.race * d / 60000;
-      const n = clamp(Math.round((main + r.rest) / (min + r.rest) * clamp(load, 0.5, 1.1)), load < 0.6 ? 3 : r.min[m], r.max);
-      s = { title: 'אינטרוולים', why: 'כל החזרות באותו קצב, גם האחרונה. בלי מסלול מדוד רצים לפי הטיימר.', main: `${n} × ${d} מטר, מנוחה ${minText(r.rest)}`, pace: z.race, steps: [...warm(st, z), ...reps(n, min, r.rest, `${d} מטר,`, z.race, 'race'), cool()] };
+      const r = RULES.reps400, min = z.race * 400 / 60000, x = o.ivStep || 0, y = Math.min(x % 3, 2), first = x < 3;
+      const base = clamp(Math.round((main + r.rest) / (min + r.rest)), r.min, r.start);
+      // 45 דקות: קודם מוסיפים חזרות ואז מקצרים מנוחה. אימון קצר: קודם מקצרים מנוחה, כדי לא לחרוג מהזמן
+      const byReps = (m === 45) === first, past = x > 5; // אחרי שני מחזורים שומרים על השיא
+      let n = base + (past ? 2 : byReps ? r.addReps[y] : 0), rest = past ? 1.5 : byReps ? (first ? r.rest : 1.5) : r.cutRest[y];
+      if (o.deload || o.taper) { n = base * (o.taper ? r.taper : r.light); rest = r.rest; }
+      n = Math.max(3, Math.round(n * clamp(o.mult || 1, 0.6, 1.1)));
+      s = { title: 'אינטרוולים', why: 'כל החזרות באותו קצב, גם האחרונה. בלי מסלול מדוד רצים לפי הטיימר.', main: `${n} × 400 מטר, מנוחה ${minText(rest)}`, pace: z.race, reps: n, rest, steps: [...warm(st, z), ...reps(n, min, rest, '400 מטר,', z.race, 'race'), cool()] };
     } else if (type === 'fartlek') {
       const min = [1, 1.5, 2][Math.min(2, o.baseWeek || 0)], n = Math.max(3, Math.round((main + 2) / (min + 2) * load));
       s = { title: 'פארטלק', why: 'משחק של מהיר וקל בלי לעצור. מכין את הגוף לאינטרוולים.', main: `${n} × ${minText(min)} מהיר, 2 דקות קל`, pace: z.tempo, steps: [...warm(st, z), ...reps(n, min, 2, 'מהיר', z.tempo, 'tempo', 'easy', 'ריצה קלה'), cool()] };
@@ -134,7 +139,7 @@
       s = { title: 'כוח לרצים', why: 'רגליים וליבה חזקות מחזיקות טכניקה בסוף הריצה. בלי ציוד.', main: `${n} סבבים של 5 תרגילים`, steps };
     } else {
       const off = type === 'official';
-      s = { title: off ? 'יום המבחן' : 'טסט התקדמות', why: off ? 'פותחים בקצב היעד, שומרים באמצע ונותנים הכול בסוף.' : 'רצים את המרחק הכי מהר שאפשר בקצב אחיד. התוצאה מעדכנת את כל התוכנית.', main: `${p.dist} מטר`, isTest: true, pace: p.level === 'zero' ? null : p.goal / p.dist * 1000, steps: z ? warm(st, z) : [step('rest', 'הליכה מהירה לחימום', 5)] };
+      s = { title: off ? 'יום המבחן' : 'טסט התקדמות', why: off ? (p.level === 'zero' ? 'רצים קל ורצוף. מותר ללכת, העיקר לסיים.' : 'פותחים בקצב היעד, שומרים באמצע ונותנים הכול בסוף.') : (p.level === 'zero' ? 'רצים קל, בלי לעצור. הזמן לא חשוב, רק הרצף.' : 'רצים את המרחק הכי מהר שאפשר בקצב אחיד. התוצאה מעדכנת את כל התוכנית.'), main: `${p.dist} מטר`, isTest: true, pace: p.level === 'zero' ? null : p.goal / p.dist * 1000, steps: z ? warm(st, z) : [step('rest', 'הליכה מהירה לחימום', 5)] };
     }
     return { type, ...s, minutes: mins(s.steps) + (s.isTest ? Math.round((p.goal || 1200) / 60) : 0) };
   }
@@ -157,15 +162,17 @@
     return days.map((_, i) => best.includes(i) ? kinds[best.indexOf(i)] : 'strength');
   }
   // חלוקה לתקופות לפי מספר השבועות, מהמבחן אחורה
-  function periods(W) {
-    const rest = Math.max(0, W - RULES.peakWeeks), build = Math.min(RULES.buildMax, Math.ceil(rest * RULES.buildShare));
-    return { base: rest - build, build, peak: W - rest };
+  function periods(W, cycle = 4) {
+    const rest = Math.max(0, W - RULES.peakWeeks); let base = rest - Math.min(RULES.buildMax, Math.ceil(rest * RULES.buildShare));
+    // הבסיס נגמר בשבוע קל, כדי שהבנייה תתחיל מחזור עומס שלם
+    if (base >= cycle - 1) base = Math.max(cycle, Math.round(base / cycle) * cycle);
+    return { base, build: rest - base, peak: W - rest };
   }
 
   function build(st, today) {
     const p = st.profile, zero = p.level === 'zero', slow = isSlow(st), k = slow ? 'slow' : 'normal';
     const totalDays = diff(p.start, p.testDate), W = Math.max(1, Math.ceil(totalDays / 7));
-    const fb = feedback(st), list = [], days = [...p.days].sort(), P = periods(W), fit = !zero && !slow && days.length >= 4;
+    const fb = feedback(st), list = [], days = [...p.days].sort(), P = periods(W, RULES.deloadEvery[k]), fit = !zero && !slow && days.length >= 4;
     const startDow = parse(p.start).getDay(), rel = d => (d - startDow + 7) % 7;
     // השבוע של התוכנית מתחיל ביום ההתחלה, לא ביום ראשון
     const order = days.sort((a, b) => rel(a) - rel(b)), slots = zero ? zeroLayout(order) : layout(order), testIdx = zero ? slots.indexOf('cont') : slots.findIndex(x => x[0] === 'q' && x[1] === '2');
@@ -193,7 +200,7 @@
       if (zero) type = slot === 'strength' ? 'strength' : 'zero';
       if (taper && (type === 'long' || type === 'strength' || left <= 3) && !zero) type = 'easy';
       if (testWeek && idx === testIdx) type = 'test';
-      list.push({ date, week: n, type, deload, taper, near: left <= 7, phase, baseWeek: w, long: phase === 'build' && !deload && (w - P.base) % RULES.reps800.everyWeeks === RULES.reps800.everyWeeks - 1, zeroStage: stageAt(n), zeroKind: slot });
+      list.push({ date, week: n, type, deload, taper, near: left <= 7, phase, baseWeek: w, zeroStage: stageAt(n), zeroKind: slot });
     }
     // גם ביום שלפני טסט לא מתאמנים חזק
     list.filter(x => x.type === 'test').forEach(x => { const b = list.findIndex(y => y.date === add(x.date, -1)); if (b >= 0) { if (fit) list[b].type = 'sharpen'; else list.splice(b, 1); } const a = list.find(y => y.date === add(x.date, 1)); if (a && QUALITY.has(a.type)) a.type = 'easy'; });
@@ -209,6 +216,8 @@
     for (let n = 1; n < thisWeek && n <= W; n++) if (!Object.keys(st.log).some(d => Math.floor(diff(p.start, d) / 7) + 1 === n) && list.some(s => s.week === n)) held.push(n);
     const last = Object.keys(st.log).filter(d => d < today).sort().pop() || p.start;
     const cut = diff(last, today) >= 14 ? 0.75 : 1;
+    // מיקום בהתקדמות האינטרוולים: שבועות עומס בבנייה, בלי שבועות קלים ובלי שבועות שהתפספסו
+    const ivStep = n => { let c = 0; for (let x = P.base + 1; x < n; x++) if (!light(x) && !held.includes(x)) c++; return c; };
     const loadOf = s => {
       const w = s.week - 1 - held.filter(n => n < s.week).length, ramp = RULES.startLoad + (RULES.endLoad - RULES.startLoad) * Math.max(0, w) / Math.max(W - 1, 5);
       return s.taper ? (s.near ? RULES.taperLoad.near : RULES.taperLoad.far) : ramp * (s.deload ? RULES.deloadLoad : 1);
@@ -222,7 +231,7 @@
       if (s.date >= today && diff(today, s.date) < 7) load *= cut;
       if (paused(s.date) && s.date >= today) return { ...s, type: 'rest', title: 'מנוחה', main: 'עד שהכאב עובר', why: '', steps: [], minutes: 0, paused: true };
       if (back && s.date >= back && diff(back, s.date) < 7) { load *= 0.7; if (QUALITY.has(type) || type === 'long') type = zero ? 'zero' : 'easy'; }
-      return { ...s, ...make(type, st, load, s), date: s.date, week: s.week, load };
+      return { ...s, ...make(type, st, load, { ...s, mult: load / loadOf(s), ivStep: ivStep(s.week) }), date: s.date, week: s.week, load };
     });
     // אימון שבוצע ביום שאינו ביומן הרגיל (למשל אימון שהועבר)
     Object.keys(st.log).forEach(d => { if (!sessions.some(s => s.date === d) && d >= p.start) sessions.push({ ...st.log[d].snap, date: d, week: Math.floor(diff(p.start, d) / 7) + 1, done: st.log[d] }); });

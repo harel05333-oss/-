@@ -44,12 +44,12 @@ test('a whole missed week freezes the load, two weeks cut it', () => {
   assert.equal(E.build(st, E.add(T, 25)).cut, 0.75);
 });
 test('base then build then peak, scaled to the time available', () => {
-  assert.deepEqual(E.periods(8), { base: 3, build: 4, peak: 1 }); assert.deepEqual(E.periods(4), { base: 1, build: 2, peak: 1 });
+  assert.deepEqual(E.periods(8), { base: 4, build: 3, peak: 1 }); assert.deepEqual(E.periods(4), { base: 1, build: 2, peak: 1 });
   for (const len of [28, 56, 84, 154]) for (const hills of [true, false]) {
     const p = E.build(mk({ testDate: E.add(T, len), hills }), T).sessions, base = p.filter(s => s.phase === 'base');
     assert.ok(base.length && !base.some(s => s.type === 'intervals')); assert.equal(base.some(s => s.type === 'hills'), hills);
     assert.ok(!p.some(s => s.phase !== 'base' && ['hills', 'fartlek'].includes(s.type)));
-    const iv = p.filter(s => s.type === 'intervals'), c4 = iv.filter(s => s.main.includes('400')).length; assert.ok(c4 > iv.length - c4);
+    assert.ok(p.some(s => s.type === 'intervals'));
   }
 });
 test('hard days never touch', () => {
@@ -97,4 +97,14 @@ test('beginner path: easy only, spaced runs, two up one light, test when ready',
   assert.equal(E.build(hard, E.add(T, 7)).sessions.find(s => s.week === 2).zeroStage, 0);
   const good = mk({ level: 'zero', testDate: E.add(T, 140) }, null); E.build(good, T).sessions.filter(s => s.week === 1).slice(1).forEach(s => log(good, s));
   assert.equal(E.build(good, E.add(T, 7)).sessions.find(s => s.week === 2).zeroStage, 1);
+});
+
+test('intervals raise one thing at a time: reps, then shorter rest', () => {
+  const iv = minutes => E.build(mk({ minutes, testDate: E.add(T, 126) }), T).sessions.filter(s => s.type === 'intervals' && s.phase === 'build');
+  const a = iv(45), up = a.filter(s => !s.deload).map(s => [s.reps, s.rest]);
+  assert.deepEqual(up.slice(0, 6), [[8, 2], [9, 2], [10, 2], [8, 2], [8, 1.5], [8, 1]].slice(0, up.length));
+  a.filter(s => s.deload).forEach(s => assert.deepEqual([s.reps, s.rest], [6, 2]));
+  assert.equal(a.map(s => s.reps).slice(0, 5).join(), '8,9,10,6,8');
+  const b = iv(30).filter(s => !s.deload).map(s => [s.reps, s.rest]);
+  assert.equal(b[0][0], b[2][0]); assert.deepEqual(b.slice(0, 3).map(x => x[1]), [2, 1.5, 1]);
 });
