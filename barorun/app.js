@@ -57,7 +57,7 @@
         <p class="small soft" style="margin-top:12px">${tg.length ? tg.map(x => tg.length > 1 ? `${x.name}: ${D.SRC[x.src]}` : D.SRC[x.src]).join('<br>') : `לא מצאנו סף שפורסם עבור ${cat(o.cat).name}. בררו מול הגורם שבוחן אתכם והזינו את הזמן.`}</p></div>`;
     }
     if (st === 4) body = `<h1>מתי מתאמנים</h1>|<fieldset><legend>באילו ימים? בין 2 ל-5</legend><div class="opts seven">${['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map((d, i) => `<label><input type="checkbox" name="days" value="${i}" aria-label="${DAYS[i]}" ${o.days.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset>
-      <fieldset><legend>כמה זמן לאימון?</legend><div class="opts three">${[20, 30, 45].map(m => opt('minutes', m, `${m} דקות`, '', o.minutes === m)).join('')}</div></fieldset>
+      <fieldset><legend>כמה זמן לאימון?</legend><div class="opts three">${[20, 30, 45].map(m => opt('minutes', m, `${m} דקות`, '', o.minutes === m)).join('')}</div>${o.have === 'zero' ? '' : '<p class="small soft" style="margin-top:10px">הריצה הארוכה השבועית גדלה לאט, ויכולה להגיע לפי אחד וחצי מהזמן הזה.</p>'}</fieldset>
       <fieldset><legend>יש עלייה מתונה קרובה לרוץ בה?</legend><div class="opts">${opt('hills', 'yes', 'כן', '', o.hills)}${opt('hills', 'no', 'לא', '', !o.hills)}</div></fieldset>
       <fieldset><legend>בריאות</legend><label class="check"><input type="checkbox" id="health" ${o.health ? 'checked' : ''}><span>אין לי מחלת לב, כאבים בחזה, עילפון במאמץ, פציעה פעילה או הגבלה רפואית. אם יש, קודם אישור מרופא.</span></label></fieldset>`;
     const [h, f] = body.split('|');
@@ -127,7 +127,7 @@
   function planView() {
     if (S.needTest) return `${top('התוכנית')}<main class="wrap"><p>התוכנית תיבנה אחרי מבחן הפתיחה.</p><button class="btn" data-a="go" data-v="today">למבחן הפתיחה</button></main>`;
     const t = now(), wk = Math.floor(E.diff(S.profile.start, t) / 7) + 1, by = {}; plan.sessions.forEach(s => (by[s.week] = by[s.week] || []).push(s));
-    const W = Object.keys(by).map(Number), block = w => `<div class="week"><h3><span>שבוע ${w}</span><span class="soft small">${by[w].some(s => s.near) ? 'מורידים עומס למבחן' : by[w].some(s => s.deload) ? 'שבוע קל' + (by[w].some(s => s.type === 'test') ? ' וטסט' : '') : S.profile.level === 'zero' ? '' : { base: 'בסיס', build: 'בנייה', peak: 'שיא' }[by[w][0].phase]}</span></h3>${by[w].map(dayRow).join('')}</div>`;
+    const W = Object.keys(by).map(Number), block = w => `<div class="week"><h3><span>שבוע ${w}</span><span class="soft small">${by[w].some(s => s.near) ? 'מורידים עומס למבחן' : by[w].some(s => s.deload) ? 'שבוע קל' + (by[w].some(s => s.type === 'test') ? ' וטסט' : '') : S.profile.level === 'zero' ? '' : { transition: 'מעבר', prep: 'הכנה', base: 'בסיס', build: 'בנייה', peak: 'שיא' }[by[w][0].phase]}</span></h3>${by[w].map(dayRow).join('')}</div>`;
     const past = W.filter(w => w < wk), rest = W.filter(w => w >= wk);
     return `${top('התוכנית')}<main class="wrap">${past.length ? `<details><summary>שבועות קודמים</summary>${past.map(block).join('')}</details>` : ''}${rest.map(block).join('')}<section><h3>תזכורות</h3>${window.top === window ? '<button class="btn alt" data-a="ics">הוספת כל האימונים ליומן</button><p class="small soft">כל אימון נכנס ליומן עם תזכורת שעה לפני.</p>' : '<p class="soft">פתחו אימון עתידי כדי להוסיף אותו ליומן Google.</p>'}</section></main>`;
   }

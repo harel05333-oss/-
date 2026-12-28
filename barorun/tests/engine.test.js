@@ -13,7 +13,7 @@ test('every profile combination builds a valid plan', () => {
     for (const s of p.sessions) {
       assert.ok(s.title && s.main && s.steps.length, s.type);
       assert.ok(s.steps.every(x => x.sec > 0 && Number.isFinite(x.sec)));
-      if (!s.isTest && !(s.type === 'zero' && minutes === 20)) assert.ok(s.minutes <= minutes * 1.25 + 4, `${s.type} ${s.minutes}/${minutes}`);
+      if (!s.isTest && s.type !== 'long' && !(s.type === 'zero' && minutes === 20)) assert.ok(s.minutes <= minutes * 1.25 + 4, `${s.type} ${s.minutes}/${minutes}`);
     }
     assert.ok(p.sessions.filter(s => s.date === E.add(st.profile.testDate, -1)).every(s => s.type === 'sharpen'));
   }
@@ -44,10 +44,10 @@ test('a whole missed week freezes the load, two weeks cut it', () => {
   assert.equal(E.build(st, E.add(T, 25)).cut, 0.75);
 });
 test('base then build then peak, scaled to the time available', () => {
-  assert.deepEqual(E.periods(8), { base: 4, build: 3, peak: 1 }); assert.deepEqual(E.periods(4), { base: 1, build: 2, peak: 1 });
+  assert.deepEqual(E.periods(8), { prep: 0, base: 4, build: 3, peak: 1 }); assert.deepEqual(E.periods(4), { prep: 0, base: 1, build: 2, peak: 1 });
   for (const len of [28, 56, 84, 154]) for (const hills of [true, false]) {
     const p = E.build(mk({ testDate: E.add(T, len), hills }), T).sessions, base = p.filter(s => s.phase === 'base');
-    assert.ok(base.length && !base.some(s => s.type === 'intervals')); assert.equal(base.some(s => s.type === 'hills'), hills);
+    assert.ok(base.length && !p.some(s => ['prep', 'base'].includes(s.phase) && ['intervals', 'tempo'].includes(s.type))); assert.equal(base.some(s => s.type === 'hills'), hills);
     assert.ok(!p.some(s => s.phase !== 'base' && ['hills', 'fartlek'].includes(s.type)));
     assert.ok(p.some(s => s.type === 'intervals'));
   }
@@ -107,4 +107,16 @@ test('intervals raise one thing at a time: reps, then shorter rest', () => {
   assert.equal(a.map(s => s.reps).slice(0, 5).join(), '8,9,10,6,8');
   const b = iv(30).filter(s => !s.deload).map(s => [s.reps, s.rest]);
   assert.equal(b[0][0], b[2][0]); assert.deepEqual(b.slice(0, 3).map(x => x[1]), [2, 1.5, 1]);
+});
+
+test('monthly block: three weeks up, light week back to where the block started', () => {
+  const L = E.build(mk({ minutes: 45, testDate: E.add(T, 126) }), T).sessions.filter(s => s.type === 'long' && s.week <= 8), km = L.map(s => s.km), d = km.slice(1).map((x, i) => x - km[i]);
+  assert.deepEqual([d[0], d[1], d[2]], [1, 1, -3]); assert.equal(km[4], km[1]); assert.equal(km[7], km[0]);
+  for (const m of [20, 30, 45]) E.build(mk({ minutes: m, testDate: E.add(T, 182) }), T).sessions.filter(s => s.type === 'long').forEach((s, i, a) => { if (i) assert.ok(s.km - a[i - 1].km <= 2.5); assert.ok(s.minutes <= m * 1.5 + 1); });
+});
+test('periods: prep has one small quality run, transition is easy only', () => {
+  const at = (st, ph) => [...new Set(E.build(st, T).sessions.filter(s => s.phase === ph).map(s => s.type))].sort();
+  assert.deepEqual(at(mk({ testDate: E.add(T, 126) }), 'prep').filter(x => x !== 'test'), ['easy', 'long', 'progress']);
+  const st = mk(); st.results = [{ date: E.add(T, -3), dist: 3000, sec: 900, kind: 'official' }];
+  assert.deepEqual(at(st, 'transition').filter(x => x !== 'long'), ['easy']);
 });

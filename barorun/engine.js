@@ -12,8 +12,12 @@
     coolMin: { 20: 3, 30: 4, 45: 6 },
     deloadEvery: { slow: 3, normal: 4 },       // כל כמה שבועות מורידים עומס
     testEvery: { slow: 6, normal: 4 },         // כל כמה שבועות עושים טסט
-    deloadLoad: 0.8, taperDays: 10, taperLoad: { far: 0.75, near: 0.55 },
-    startLoad: 0.75, endLoad: 1.1,
+    taperDays: 10, taperLoad: { far: 0.75, near: 0.55 },
+    // בלוק של חודש: 3 שבועות עולים בהדרגה, ובשבוע הקל חוזרים לנקודת ההתחלה של הבלוק. כל בלוק מתחיל מדרגה אחת גבוה יותר
+    startLoad: 0.8, loadStep: 0.06, maxLoad: 1.1,
+    longStep: { 20: 0.5, 30: 0.5, 45: 1 }, slowLongStep: 0.5, longMax: 1.5, // ק"מ שמוסיפים לריצה הארוכה בכל שבוע, ותקרה ביחס לזמן האימון
+    prepFrom: 2,                               // תקופת הכנה רק כשיש לפחות שני בלוקים לפני הבנייה
+    transitionDays: 14,                        // תוכנית שמתחילה סמוך למבחן נפתחת בשבוע מעבר קל
     feedback: { easy: 0.04, ok: 0, hard: -0.08 },
     adjMin: 0.7, adjMax: 1.15,
     // הערכה ראשונית בלבד לשיפור, אחוז לשבוע ותקרה למחזור. אחרי טסט משתמשים בקצב השיפור האישי
@@ -107,18 +111,19 @@
       s = { title: kind === 'cont' ? 'ריצה רצופה' : 'ריצה והליכה', why: 'לאט, בקצב שאפשר לדבר בו. אם מתנשפים, מאטים. מהירות תגיע אחר כך.', main: kind === 'cont' ? `${minText(cont)} ברצף${n ? ` ואז ${rw}` : ''}` : rw, steps };
     } else if (type === 'intervals') {
       const r = RULES.reps400, min = z.race * 400 / 60000, x = o.ivStep || 0, y = Math.min(x % 3, 2), first = x < 3;
+      const short = o.taper || x > 5, d = short ? 300 : 400, v = short ? z.fast : z.race; // 300 מהירים לחידוד ולתוכניות ארוכות
       const base = clamp(Math.round((main + r.rest) / (min + r.rest)), r.min, r.start);
       // 45 דקות: קודם מוסיפים חזרות ואז מקצרים מנוחה. אימון קצר: קודם מקצרים מנוחה, כדי לא לחרוג מהזמן
       const byReps = (m === 45) === first, past = x > 5; // אחרי שני מחזורים שומרים על השיא
       let n = base + (past ? 2 : byReps ? r.addReps[y] : 0), rest = past ? 1.5 : byReps ? (first ? r.rest : 1.5) : r.cutRest[y];
       if (o.deload || o.taper) { n = base * (o.taper ? r.taper : r.light); rest = r.rest; }
       n = Math.max(3, Math.round(n * clamp(o.mult || 1, 0.6, 1.1)));
-      s = { title: 'אינטרוולים', why: 'כל החזרות באותו קצב, גם האחרונה. בלי מסלול מדוד רצים לפי הטיימר.', main: `${n} × 400 מטר, מנוחה ${minText(rest)}`, pace: z.race, reps: n, rest, steps: [...warm(st, z), ...reps(n, min, rest, '400 מטר,', z.race, 'race'), cool()] };
+      s = { title: 'אינטרוולים', why: 'כל החזרות באותו קצב, גם האחרונה. בלי מסלול מדוד רצים לפי הטיימר.', main: `${n} × ${d} מטר, מנוחה ${minText(rest)}`, pace: v, reps: n, rest, dist: d, steps: [...warm(st, z), ...reps(n, v * d / 60000, rest, `${d} מטר,`, v, 'race'), cool()] };
     } else if (type === 'fartlek') {
-      const min = [1, 1.5, 2][Math.min(2, o.baseWeek || 0)], n = Math.max(3, Math.round((main + 2) / (min + 2) * load));
+      const min = [1, 1.5, 2][clamp((o.level || 0) - 1, 0, 2)], n = Math.max(3, Math.round((main + 2) / (min + 2) * load));
       s = { title: 'פארטלק', why: 'משחק של מהיר וקל בלי לעצור. מכין את הגוף לאינטרוולים.', main: `${n} × ${minText(min)} מהיר, 2 דקות קל`, pace: z.tempo, steps: [...warm(st, z), ...reps(n, min, 2, 'מהיר', z.tempo, 'tempo', 'easy', 'ריצה קלה'), cool()] };
     } else if (type === 'hills') {
-      const min = [0.5, 0.75, 1][Math.min(2, o.baseWeek || 0)], down = min * 2, n = clamp(Math.round((main + down) / (min + down) * load), 4, 10);
+      const min = [0.5, 0.75, 1][clamp((o.level || 0) - 1, 0, 2)], down = min * 2, n = clamp(Math.round((main + down) / (min + down) * load), 4, 10);
       s = { title: 'עליות', why: 'בונה כוח וטכניקה. בעלייה מתונה, לפי מאמץ ולא לפי קצב. בירידה רצים קל.', main: `${n} × ${minText(min)} בעלייה`, steps: [...warm(st, z), ...reps(n, min, down, 'עלייה', null, 'hill', 'easy', 'ירידה בריצה קלה'), cool()] };
     } else if (type === 'progress') {
       const total = Math.max(14, Math.round(m * 0.9 * load)), end = Math.round(total * 0.25);
@@ -128,11 +133,15 @@
       s = { title: 'ריצת קצב', why: 'מלמד את הגוף להחזיק קצב לא נוח לאורך זמן, בדיוק כמו במבחן.', main: n > 1 ? `${n} × ${minText(min)}, מנוחה דקה` : minText(min), pace: z.tempo, steps: [...warm(st, z), ...reps(n, min, 1, 'קצב', z.tempo, 'tempo'), cool()] };
     } else if (type === 'sharpen') {
       s = { title: 'ריצת חידוד', why: 'קצר וקל, רק להעיר את הרגליים. מסיימים רעננים.', main: '10 דקות קל ו-3 הגברות קצרות', steps: [step('easy', 'ריצה קלה', 10, z.easy, null, 'easy'), ...reps(3, 0.25, 1, 'הגברה', z.fast, null), step('rest', 'הליכה לשחרור', 3)] };
-    } else if (type === 'easy' || type === 'long') {
-      const min = Math.max(12, Math.round(m * (type === 'long' ? 1.1 : 0.9) * load));
-      s = { title: type === 'long' ? 'ריצה ארוכה' : 'ריצה קלה', why: 'בונה סיבולת. אם אי אפשר לדבר תוך כדי, מאטים.', main: minText(min), pace: z.easy, steps: [step('easy', 'ריצה קלה', min, z.easy, null, 'easy')] };
+    } else if (type === 'easy') {
+      const min = Math.max(12, Math.round(m * 0.85 * load));
+      s = { title: 'ריצה קלה', why: 'בונה סיבולת. אם אי אפשר לדבר תוך כדי, מאטים.', main: minText(min), pace: z.easy, steps: [step('easy', 'ריצה קלה', min, z.easy, null, 'easy')] };
+    } else if (type === 'long') {
+      const per = (z.easy[0] + z.easy[1]) / 120, inc = isSlow(st) ? RULES.slowLongStep : RULES.longStep[m], half = v => Math.round(v * 2) / 2;
+      const km = Math.max(2, half(Math.min(half(m * 0.75 / per) + inc * (o.level || 0), Math.floor(m * RULES.longMax / per * 2) / 2) * clamp(o.mult || 1, 0.6, 1.1))), min = Math.round(km * per);
+      s = { title: 'ריצה ארוכה קלה', why: 'המרחק עולה קצת בכל שבוע ויורד בשבוע הקל. הקצב נשאר קל.', main: `${km} ק"מ`, km, pace: z.easy, steps: [step('easy', 'ריצה ארוכה קלה', min, z.easy, null, 'easy')] };
     } else if (type === 'strength') {
-      const n = load < 0.7 || m === 20 || p.level === 'zero' ? 2 : 3, steps = [];
+      const n = load < 0.7 || m === 20 || p.level === 'zero' || o.phase === 'build' ? 2 : 3, steps = [];
       const ex = [['squat', 'סקוואט'], ['lunge', 'מכרעים'], ['bridge', 'גשר ישבן'], ['calf', 'עליות תאומים'], ['plank', 'פלאנק']];
       for (let r = 0; r < n; r++) ex.forEach(([id, name]) => { steps.push(step('work', `${name}, סבב ${r + 1}`, 0.6667, null, id)); steps.push(step('rest', 'מנוחה', 0.3334)); });
       steps.pop();
@@ -144,7 +153,7 @@
     return { type, ...s, minutes: mins(s.steps) + (s.isTest ? Math.round((p.goal || 1200) / 60) : 0) };
   }
 
-  const EXTRA = { 2: [], 3: ['easy'], 4: ['easy', 'long'], 5: ['easy', 'strength', 'long'] };
+  const EXTRA = { 2: [], 3: ['long'], 4: ['easy', 'long'], 5: ['easy', 'strength', 'long'] };
   const QUALITY = new Set(['intervals', 'tempo', 'fartlek', 'hills', 'progress', 'test', 'sharpen']);
   // שני אימוני איכות רחוקים ככל האפשר זה מזה. אם אין יום הפרדה, השני הופך לריצה קלה
   function layout(days) {
@@ -164,15 +173,17 @@
   // חלוקה לתקופות לפי מספר השבועות, מהמבחן אחורה
   function periods(W, cycle = 4) {
     const rest = Math.max(0, W - RULES.peakWeeks); let base = rest - Math.min(RULES.buildMax, Math.ceil(rest * RULES.buildShare));
-    // הבסיס נגמר בשבוע קל, כדי שהבנייה תתחיל מחזור עומס שלם
+    // לפני הבנייה עוצרים בשבוע קל, כדי שהבנייה תתחיל בלוק שלם
     if (base >= cycle - 1) base = Math.max(cycle, Math.round(base / cycle) * cycle);
-    return { base, build: rest - base, peak: W - rest };
+    const prep = base >= cycle * RULES.prepFrom ? cycle : 0;
+    return { prep, base: base - prep, build: rest - base, peak: W - rest };
   }
 
   function build(st, today) {
     const p = st.profile, zero = p.level === 'zero', slow = isSlow(st), k = slow ? 'slow' : 'normal';
     const totalDays = diff(p.start, p.testDate), W = Math.max(1, Math.ceil(totalDays / 7));
-    const fb = feedback(st), list = [], days = [...p.days].sort(), P = periods(W, RULES.deloadEvery[k]), fit = !zero && !slow && days.length >= 4;
+    const fb = feedback(st), list = [], days = [...p.days].sort(), P = periods(W, RULES.deloadEvery[k]), fit = !zero && !slow && days.length >= 4, pre = P.prep + P.base;
+    const rested = st.results.some(r => r.kind === 'official' && r.date <= p.start && diff(r.date, p.start) <= RULES.transitionDays);
     const startDow = parse(p.start).getDay(), rel = d => (d - startDow + 7) % 7;
     // השבוע של התוכנית מתחיל ביום ההתחלה, לא ביום ראשון
     const order = days.sort((a, b) => rel(a) - rel(b)), slots = zero ? zeroLayout(order) : layout(order), testIdx = zero ? slots.indexOf('cont') : slots.findIndex(x => x[0] === 'q' && x[1] === '2');
@@ -191,16 +202,17 @@
       if (left === 1 && fit) { list.push({ date, week: n, type: 'sharpen', taper: true, phase: 'peak' }); continue; }
       if (!days.includes(dow) || left === 1 || (left === 2 && fit)) continue;
       const taper = left <= RULES.taperDays, idx = order.indexOf(dow), slot = slots[idx];
-      const phase = w < P.base ? 'base' : w < P.base + P.build ? 'build' : 'peak', lateBase = phase === 'base' && P.base >= 6 && w >= P.base - 3;
+      const phase = rested && w === 0 && W > 3 ? 'transition' : w < P.prep ? 'prep' : w < pre ? 'base' : w < pre + P.build ? 'build' : 'peak';
       const deload = !taper && n % RULES.deloadEvery[k] === 0, testWeek = !taper && left > 14 && (zero ? zeroTest(n) : n % RULES.testEvery[k] === 0);
       let type = slot;
-      if (slot === 'q1') type = phase === 'base' ? (p.hills ? 'hills' : 'fartlek') : 'intervals';
-      if (slot === 'q2') type = phase === 'base' ? (lateBase ? 'tempo' : 'progress') : 'tempo';
+      // מעבר: רק קל. הכנה: אימון איכות קטן אחד. בסיס: עליות ופארטלק. בנייה: אינטרוולים וטמפו
+      if (slot === 'q1') type = { transition: 'easy', prep: 'progress', base: p.hills ? 'hills' : 'fartlek' }[phase] || 'intervals';
+      if (slot === 'q2') type = { transition: 'easy', prep: 'easy', base: p.hills ? 'fartlek' : 'progress' }[phase] || 'tempo';
       if (slot === 'q2easy') type = 'easy';
       if (zero) type = slot === 'strength' ? 'strength' : 'zero';
       if (taper && (type === 'long' || type === 'strength' || left <= 3) && !zero) type = 'easy';
       if (testWeek && idx === testIdx) type = 'test';
-      list.push({ date, week: n, type, deload, taper, near: left <= 7, phase, baseWeek: w, zeroStage: stageAt(n), zeroKind: slot });
+      list.push({ date, week: n, type, deload, taper, near: left <= 7, phase, zeroStage: stageAt(n), zeroKind: slot });
     }
     // גם ביום שלפני טסט לא מתאמנים חזק
     list.filter(x => x.type === 'test').forEach(x => { const b = list.findIndex(y => y.date === add(x.date, -1)); if (b >= 0) { if (fit) list[b].type = 'sharpen'; else list.splice(b, 1); } const a = list.find(y => y.date === add(x.date, 1)); if (a && QUALITY.has(a.type)) a.type = 'easy'; });
@@ -217,11 +229,10 @@
     const last = Object.keys(st.log).filter(d => d < today).sort().pop() || p.start;
     const cut = diff(last, today) >= 14 ? 0.75 : 1;
     // מיקום בהתקדמות האינטרוולים: שבועות עומס בבנייה, בלי שבועות קלים ובלי שבועות שהתפספסו
-    const ivStep = n => { let c = 0; for (let x = P.base + 1; x < n; x++) if (!light(x) && !held.includes(x)) c++; return c; };
-    const loadOf = s => {
-      const w = s.week - 1 - held.filter(n => n < s.week).length, ramp = RULES.startLoad + (RULES.endLoad - RULES.startLoad) * Math.max(0, w) / Math.max(W - 1, 5);
-      return s.taper ? (s.near ? RULES.taperLoad.near : RULES.taperLoad.far) : ramp * (s.deload ? RULES.deloadLoad : 1);
-    };
+    const ivStep = n => { let c = 0; for (let x = pre + 1; x < n; x++) if (!light(x) && !held.includes(x)) c++; return c; };
+    // דרגת העומס: בלוק ראשון 1,2,3 ואז 0. בלוק שני 2,3,4 ואז 1. שבוע שלם שהתפספס לא נספר כעלייה
+    const cyc = RULES.deloadEvery[k], levelOf = n => Math.max(0, Math.floor((n - 1) / cyc) + (light(n) ? 0 : (n - 1) % cyc + 1) - held.filter(x => x < n).length);
+    const loadOf = s => s.taper ? (s.near ? RULES.taperLoad.near : RULES.taperLoad.far) : Math.min(RULES.maxLoad, RULES.startLoad + RULES.loadStep * levelOf(s.week));
 
     list.sort((a, b) => a.date < b.date ? -1 : 1);
     const sessions = list.map(s => {
@@ -231,7 +242,7 @@
       if (s.date >= today && diff(today, s.date) < 7) load *= cut;
       if (paused(s.date) && s.date >= today) return { ...s, type: 'rest', title: 'מנוחה', main: 'עד שהכאב עובר', why: '', steps: [], minutes: 0, paused: true };
       if (back && s.date >= back && diff(back, s.date) < 7) { load *= 0.7; if (QUALITY.has(type) || type === 'long') type = zero ? 'zero' : 'easy'; }
-      return { ...s, ...make(type, st, load, { ...s, mult: load / loadOf(s), ivStep: ivStep(s.week) }), date: s.date, week: s.week, load };
+      return { ...s, ...make(type, st, load, { ...s, mult: load / loadOf(s), level: levelOf(s.week), ivStep: ivStep(s.week) }), date: s.date, week: s.week, load };
     });
     // אימון שבוצע ביום שאינו ביומן הרגיל (למשל אימון שהועבר)
     Object.keys(st.log).forEach(d => { if (!sessions.some(s => s.date === d) && d >= p.start) sessions.push({ ...st.log[d].snap, date: d, week: Math.floor(diff(p.start, d) / 7) + 1, done: st.log[d] }); });
