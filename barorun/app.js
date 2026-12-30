@@ -65,11 +65,13 @@
       <button class="btn" data-a="start">בונים לי תוכנית${I('go', 22)}</button></main>`;
   }
 
+  const SOON = [['baror', 'בר-אור מלא', 'ריצה ותרגילי כוח'], ['kashag', 'כש"ג', 'ההכנה המלאה לבוחן']]; // עוד אין להם תוכנית, אי אפשר לבחור
   function onboarding() {
     nav.hidden = true; const o = onb, st = o.step; o.now = o.now || {}; let body = '';
-    if (st === 1) body = `<h1>על המבחן</h1>|<fieldset><legend>איזה מרחק?</legend><div class="opts">${opt('dist', 2000, '2000 מטר', '', o.dist === 2000)}${opt('dist', 3000, '3000 מטר', '', o.dist === 3000)}</div></fieldset>
+    if (st === 1) body = `<h1>על המבחן</h1>|<fieldset><legend>למה מתכוננים?</legend><div class="opts one">${opt('goaltest', 'run', 'ריצת בר-אור', '2000 או 3000 מטר', true)}${SOON.map(([id, n, t]) => `<label class="soon"><input type="radio" name="goaltest" value="${id}" disabled><span><b>${n}<i class="chip dim">בקרוב</i></b><small>${t}</small></span></label>`).join('')}</div></fieldset>
+      <fieldset><legend>איזה מרחק?</legend><div class="opts">${opt('dist', 2000, '2000 מטר', '', o.dist === 2000)}${opt('dist', 3000, '3000 מטר', '', o.dist === 3000)}</div></fieldset>
       <fieldset><legend>לפי איזה סטנדרט?</legend><div class="opts">${opt('sex', 'm', 'גברים', '', o.sex === 'm')}${opt('sex', 'f', 'נשים', '', o.sex === 'f')}</div></fieldset>
-      <fieldset><legend>לאן מתכוננים?</legend><div class="opts">${D.CATEGORIES.map(c => opt('cat', c.id, c.name, c.note, o.cat === c.id)).join('')}</div></fieldset>`;
+      <fieldset><legend>לאיזה תפקיד או מסלול?</legend><div class="opts">${D.CATEGORIES.map(c => opt('cat', c.id, c.name, c.note, o.cat === c.id)).join('')}</div></fieldset>`;
     if (st === 2) body = `<h1>איפה אתם היום</h1>|<fieldset><legend>יש תוצאת בר-אור מהחודשיים האחרונים?</legend><div class="opts one">${opt('have', 'yes', 'כן, יש לי תוצאה', '', o.have === 'yes')}${opt('have', 'no', 'לא, או שהיא ישנה', 'נתחיל במבחן פתיחה', o.have === 'no')}${opt('have', 'zero', 'קשה לי לרוץ 2 ק"מ ברצף', 'נתחיל בריצה והליכה', o.have === 'zero')}</div></fieldset>
       <div id="res" ${o.have === 'yes' ? '' : 'hidden'} style="display:grid;gap:22px"><fieldset><legend>המרחק שרצתם</legend><div class="opts">${opt('rdist', 2000, '2000 מטר', '', o.rdist === 2000)}${opt('rdist', 3000, '3000 מטר', '', o.rdist === 3000)}</div></fieldset>
       <div><span class="lab">הזמן</span>${timeIn('r', o.rsec)}</div><label><span class="lab">מתי</span><input type="date" id="rdate" max="${now()}" min="${E.add(now(), -E.RULES.freshDays)}" value="${o.rdate || ''}"></label></div>`;
