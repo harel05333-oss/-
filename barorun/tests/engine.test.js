@@ -161,3 +161,22 @@ test('long run always has room to grow from the current one', () => {
   const km = E.build(mk({ now: { ...NOW, long: 6 }, testDate: E.add(T, 56) }), T).sessions.filter(s => s.type === 'long').map(s => s.km);
   assert.deepEqual(km.slice(0, 5), [6, 6.5, 7, 5.5, 7.5]);
 });
+
+test('זמן ריאלי ליעד: יעד קרוב מהיר יותר מיעד רחוק, ויעד גדול מתפרס על כמה מחזורים', () => {
+  const w = g => E.realism(mk({ goal: g, testDate: E.add(T, 28) }, 970), T).needWeeks;
+  assert.ok(w(940) < w(900) && w(900) < w(869)); assert.ok(w(869) >= 18 && w(869) <= 26, String(w(869)));
+  const r = E.realism(mk({ goal: 869, testDate: E.add(T, 28) }, 970), T); assert.equal(r.state, 'no'); assert.ok(r.likely > 869 && r.likely < 970); assert.ok(r.at(4) > r.at(8) && r.at(8) > r.at(12));
+});
+test('מחשבון קצבים', () => {
+  const a = E.paces(970, 3000), b = E.paces(869, 3000);
+  assert.ok(Math.abs(a.reps.find(x => x.dist === 400).sec - 970 / 3000 * 400) < 0.01); assert.ok(Math.abs(a.times.find(x => x.dist === 3000).sec - 970) < 0.01);
+  assert.ok(a.fast < a.race && a.race < a.tempo && a.tempo < a.easy[0] && a.easy[0] < a.long[0] && a.long[0] < a.rec[0]);
+  assert.ok(b.race < a.race); assert.deepEqual(E.zones(mk({}, 970)).easy, a.easy);
+});
+test('ניתוח ריצת GPS ועדכון הקצבים', () => {
+  const steps = [{ kind: 'easy', sec: 300 }, ...Array.from({ length: 4 }, () => ({ kind: 'work', pace: 300, sec: 120 }))], secs = [300, 120, 120, 120, 120];
+  assert.ok(Math.abs(E.analyse(steps, [1, .4, .4, .4, .4], secs).hit - 1) < 1e-9); assert.ok(E.analyse(steps, [1, .43, .43, .43, .43], secs).hit < 0.97);
+  assert.equal(E.analyse(steps, [1, .1, 0, 0, 0], secs), null);
+  const run = (feel, hit) => { const s = mk({}, 970); s.results[0].date = E.add(T, -10); s.log[E.add(T, -1)] = { type: 'intervals', feel, run: { hit } }; return E.feedback(s).pace; };
+  assert.ok(run('ok', 0.95) < 1); assert.equal(run('hard', 0.95), 1); assert.ok(run('ok', 1.08) > 1); assert.equal(run('ok', 1), 1);
+});

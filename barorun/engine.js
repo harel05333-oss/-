@@ -2,7 +2,7 @@
 (function (root) {
   const RULES = {
     // קצב כמכפלה של קצב 3000 מטר (1 = קצב 3000, גבוה יותר = איטי יותר)
-    pace: { fast: 0.95, race: 1.0, tempo: 1.09, easyFrom: 1.30, easyTo: 1.45 },
+    pace: { fast: 0.95, race: 1.0, tempo: 1.09, easyFrom: 1.30, easyTo: 1.45, longFrom: 1.33, longTo: 1.50, recFrom: 1.43, recTo: 1.57 },
     // תחושת מאמץ לפי נשימה. לא עובדים עם דופק.
     feel: { easy: 'נשימה קלה, אפשר לדבר', tempo: 'מתחיל להיות קשה לנשום', race: 'נושמים כבד ומאומץ', hill: 'קשה לנשום, אבל בשליטה' },
     // אינטרוולים של 400: בכל שבוע עומס מוסיפים חזרה, גם מבלוק לבלוק (8,9,10 ואז 11,12,13).
@@ -90,6 +90,16 @@
     return clamp((x - y) / x * 100 / weeks, 0.1, 2);
   }
 
+  // כמה שבועות עד ליעד. מה שלא נכנס במחזור אחד ממשיך למחזור הבא, אחרי 4 שבועות קלים
+  function weeksTo(st, goal) {
+    const p = st.profile, r = latest(st); let t = convert(r.sec, r.dist, p.dist), total = 0, own = personalRate(st);
+    for (let i = 0; i < 8; i++) {
+      const g = RULES.gain.find(x => adjusted(st, convert(t, p.dist, 3000)) < x.under), rate = own || g.week, need = (t - goal) / t * 100; own = null;
+      if (need <= g.cap) return Math.ceil(total + Math.max(0, need) / rate);
+      total += g.cap / rate + 4; t *= 1 - g.cap / 100;
+    }
+    return null;
+  }
   function realism(st, today) {
     const p = st.profile, weeks = Math.max(0, diff(today, p.testDate) / 7);
     if (p.level === 'zero') {
@@ -100,7 +110,7 @@
     const now = convert(r.sec, r.dist, p.dist), g = RULES.gain.find(x => adjusted(st, t3k(st)) < x.under);
     const need = (now - p.goal) / now * 100, own = personalRate(st), rate = own || g.week, can = Math.min(g.cap, rate * weeks);
     const state = need <= can ? 'ok' : need <= can * 1.5 ? 'push' : 'no';
-    return { state, weeks, now, need, likely: now * (1 - can / 100), needWeeks: Math.ceil(Math.max(0, need) / rate), personal: !!own, overCap: need > g.cap, met: need <= 0 };
+    return { state, weeks, now, need, likely: now * (1 - can / 100), at: w => now * (1 - Math.min(g.cap, rate * w) / 100), needWeeks: weeksTo(st, p.goal), personal: !!own, overCap: need > g.cap, met: need <= 0 };
   }
 
   function feedback(st) {
@@ -110,6 +120,8 @@
       const f = st.log[d].feel; if (!f) return;
       load = clamp(load + RULES.feedback[f], RULES.adjMin, RULES.adjMax);
       if (d > since) {
+        const h = (st.log[d].run || {}).hit; // מדידת GPS: מהר מהיעד בלי להתאמץ מדי, או לאט מהיעד בלי שהיה קל
+        if (h && h <= 0.97 && f !== 'hard') pace -= 0.01; else if (h && h >= 1.04 && f !== 'easy') pace += 0.01;
         if (f === prev && f === 'easy') pace -= 0.01;
         if (f === prev && f === 'hard') pace += 0.02;
         prev = f;
@@ -118,10 +130,19 @@
     return { load, pace: clamp(pace, 0.95, 1.08) };
   }
 
-  function zones(st) {
-    const base = t3k(st); if (!base) return null;
-    const k = base / 3 * feedback(st).pace, z = RULES.pace;
-    return { fast: k * z.fast, race: k * z.race, tempo: k * z.tempo, easy: [k * z.easyFrom, k * z.easyTo] };
+  // קצבי אימון מתוך קצב 3000 מטר (שניות לק"מ)
+  const zonesAt = k => { const z = RULES.pace; return { fast: k * z.fast, race: k * z.race, tempo: k * z.tempo, easy: [k * z.easyFrom, k * z.easyTo], long: [k * z.longFrom, k * z.longTo], rec: [k * z.recFrom, k * z.recTo] }; };
+  function zones(st) { const base = t3k(st); return base ? zonesAt(base / 3 * feedback(st).pace) : null; }
+  // מחשבון: כל הקצבים לתוצאה אחת. reps: זמן לכל חזרה, times: תוצאות שוות ערך
+  function paces(sec, dist, factor = 1) {
+    const k = convert(sec, dist, 3000) / 3 * factor, z = zonesAt(k);
+    return { ...z, reps: [200, 300, 400, 600, 800, 1000].map(d => ({ dist: d, pace: repPace(z, d), sec: repPace(z, d) * d / 1000 })), times: [1000, 1500, 2000, 3000, 5000, 10000].map(d => ({ dist: d, sec: convert(sec, dist, d) })) };
+  }
+  // כמה מהר רצו בפועל את הקטעים המהירים מול היעד. קטן מ-1 זה מהר יותר. ב-GPS סומכים רק על מספיק מרחק
+  function analyse(steps, km, secs) {
+    let d = 0, t = 0, want = 0;
+    steps.forEach((x, i) => { if (x.kind !== 'work' || x.move || typeof x.pace !== 'number' || x.watch || (secs[i] || 0) < 40) return; d += km[i] || 0; t += secs[i]; want += secs[i] / x.pace; });
+    if (d < 0.6) return null; const hit = want / d; return hit > 0.7 && hit < 1.4 ? { hit, pace: t / d, target: t / want } : null;
   }
 
   const step = (kind, label, min, pace, move, feel) => ({ kind, label, sec: Math.round(min * 60), pace: pace || null, move: move || null, feel: feel ? RULES.feel[feel] : null });
@@ -179,11 +200,11 @@
       const c = current(st), full = Math.round(m * 0.85 * load), known = c ? (c.easy || c.long || 2) + 0.5 * (o.level || 0) : 99, min = Math.max(12, Math.min(full, Math.round(known * (z.easy[0] + z.easy[1]) / 120 * clamp(o.mult || 1, 0.6, 1.1))));
       s = { title: 'ריצה קלה', why: 'בונה סיבולת. אם אי אפשר לדבר תוך כדי, מאטים.', main: minText(min), pace: z.easy, steps: [step('easy', 'ריצה קלה', min, z.easy, null, 'easy')] };
     } else if (type === 'long') {
-      const per = (z.easy[0] + z.easy[1]) / 120, c = current(st), inc = isSlow(st) || careful(st) || (c && c.long < 6) ? RULES.slowLongStep : RULES.longStep[m], half = v => Math.round(v * 2) / 2;
+      const per = (z.long[0] + z.long[1]) / 120, c = current(st), inc = isSlow(st) || careful(st) || (c && c.long < 6) ? RULES.slowLongStep : RULES.longStep[m], half = v => Math.round(v * 2) / 2;
       // מתחילים מהריצה הארוכה שעושים היום
       const from = c ? Math.max(2, c.long) - inc : half(m * 0.75 / per), top = Math.max(Math.floor(m * RULES.longMax / per * 2) / 2, c ? c.long + 2 : 0); // תמיד נשאר לאן לגדול
       const km = Math.max(2, half((Math.min(from + inc * ((o.level || 0) + (o.drop || 0)), top) - inc * (o.drop || 0)) * clamp(o.mult || 1, 0.6, 1.1))), min = Math.round(km * per);
-      s = { title: 'ריצה ארוכה קלה', why: 'המרחק עולה קצת בכל שבוע ויורד בשבוע הקל. הקצב נשאר קל.', main: `${km} ק"מ`, km, pace: z.easy, steps: [step('easy', 'ריצה ארוכה קלה', min, z.easy, null, 'easy')] };
+      s = { title: 'ריצה ארוכה קלה', why: 'המרחק עולה קצת בכל שבוע ויורד בשבוע הקל. הקצב נשאר קל.', main: `${km} ק"מ`, km, pace: z.long, steps: [step('easy', 'ריצה ארוכה קלה', min, z.long, null, 'easy')] };
     } else if (type === 'strength') {
       const n = load < 0.7 || m === 20 || p.level === 'zero' || o.phase === 'build' ? 2 : 3, steps = [];
       const ex = [['squat', 'סקוואט'], ['lunge', 'מכרעים'], ['bridge', 'גשר ישבן'], ['calf', 'עליות תאומים'], ['plank', 'פלאנק']];
@@ -201,7 +222,7 @@
   function volume(s, st) {
     const z = zones(st); if (!z || !s.steps) return { km: 0, hard: 0 };
     const easy = (z.easy[0] + z.easy[1]) / 2; let km = 0, hard = 0;
-    s.steps.forEach(x => { if (x.kind === 'easy') km += x.sec / easy; else if (x.kind === 'work' && !x.move) { const d = x.sec / (x.pace || z.tempo); km += d; hard += d; } });
+    s.steps.forEach(x => { if (x.kind === 'easy') km += x.sec / (Array.isArray(x.pace) ? (x.pace[0] + x.pace[1]) / 2 : easy); else if (x.kind === 'work' && !x.move) { const d = x.sec / (x.pace || z.tempo); km += d; hard += d; } });
     if (s.isTest) { km += st.profile.dist / 1000; hard += st.profile.dist / 1000; }
     return { km, hard };
   }
@@ -334,5 +355,5 @@
     sessions.sort((a, b) => a.date < b.date ? -1 : 1);
     return { sessions, weeks: W, cut, held: held.includes(thisWeek - 1), periods: P, missed: missed.length, feedback: fb, painBack: back, painPaused: paused(today) };
   }
-  root.BR_ENGINE = { RULES, current, careful, equal, iso, parse, add, diff, convert, fmt, latest, t3k, realism, weekVolume, volume, personalRate, periods, layout, zones, feedback, build, make, QUALITY };
+  root.BR_ENGINE = { RULES, current, careful, equal, iso, parse, add, diff, convert, fmt, latest, t3k, realism, weekVolume, volume, personalRate, periods, layout, zones, paces, analyse, weeksTo, feedback, build, make, QUALITY };
 })(typeof window === 'undefined' ? module.exports : window);
