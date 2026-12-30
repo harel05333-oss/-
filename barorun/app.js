@@ -34,6 +34,30 @@
   }
   const BAD_TIME = 'הזמן לא נראה תקין. בדקו דקות ושניות.';
 
+  const numIn = (id, label, val, hint) => `<label><span class="lab">${label}</span><input type="number" inputmode="decimal" step="any" min="0" id="${id}" value="${val || ''}">${hint ? `<small class="soft">${hint}</small>` : ''}</label>`;
+  // סדר המסכים: מבחן, תוצאה, נפח, מהירות, גוף, יעד, ימים. מתחילים מאפס מדלגים על השאלון
+  const steps = o => o.have === 'zero' ? [1, 2, 3, 4] : (o.now || {}).runs === 0 ? [1, 2, 5, 7, 3, 4] : [1, 2, 5, 6, 7, 3, 4];
+  const km1 = x => Math.round(x * 10) / 10;
+  const same = km => E.equal(km).map(x => `<span class="ltr num">${x.dist}×${x.reps}</span>`).join(' או ');
+  const pick = n => (document.querySelector(`#onb [name=${n}]:checked`) || {}).value;
+  // סיכום חי של העצימות במסך המהירות
+  function sum6() {
+    const el = $('#q-sum'); if (!el) return; const n = +pick('fast'), r = pick('kind') === 'reps' && +pick('kdist') * +$('#reps').value / 1000;
+    el.innerHTML = pick('fast') === undefined ? '' : !n ? `נתחיל מק"מ אחד בעצימות, למשל ${`<span class="ltr num">200×5</span>`}.` : r > 0 ? `זה ${km1(r)} ק"מ בעצימות. בערך כמו ${same(r)}.` : '';
+  }
+  // סיכום השאלון: איפה הרץ היום ומה זה משנה בתוכנית
+  function startNote() {
+    const c = E.current(S); if (!c) return ''; const n = c.sess, L = [];
+    L.push(c.runs ? `היום אתם על בערך ${Math.round(c.km)} ק"מ בשבוע, מהם ${km1(c.hard)} בעצימות.` : 'היום אתם לא רצים באופן קבוע.');
+    L.push(n >= 1 ? `אימון מהיר אחד שלכם הוא ${km1(n)} ק"מ בעצימות, בערך כמו ${same(n)}. משם עולים.` : 'מתחילים מק"מ אחד בעצימות, בערך כמו <span class="ltr num">200×5</span>, ועולים לאט.');
+    if (E.careful(S)) L.push(c.injury === 'often' ? 'בגלל הפציעות עולים לאט, ויש שבוע קל כל 3 שבועות.' : 'הגוף עוד מתרגל לריצה, אז עולים לאט ויש שבוע קל כל 3 שבועות.');
+    if (c.other === 'lots') L.push('יש לכם עוד הרבה ספורט, אז יש רק אימון ריצה קשה אחד בשבוע.');
+    else if (c.weak === 'finish') L.push('בבנייה יש גם חזרות קצרות של 200, בשביל סיום מהיר.');
+    else if (c.weak === 'legs' && S.profile.hills) L.push('עליות ממשיכות גם בבנייה, כדי לחזק את הרגליים.');
+    else if (c.weak === 'pace') L.push('בריצות הקצב שומרים על מהירות אחידה. זה מה שמונע פתיחה מהירה מדי.');
+    return L.map(x => `<li>${x}</li>`).join('');
+  }
+
   function welcome() {
     nav.hidden = true;
     app.innerHTML = `<header class="top"><div class="wrap"><span class="brand">barorun</span></div>${oval(0.72, 'בר-אור', '2000 או 3000 מטר')}<div class="wrap"><h1>תוכנית ריצה אישית עד יום המבחן</h1></div></header>
@@ -42,7 +66,7 @@
   }
 
   function onboarding() {
-    nav.hidden = true; const o = onb, st = o.step; let body = '';
+    nav.hidden = true; const o = onb, st = o.step; o.now = o.now || {}; let body = '';
     if (st === 1) body = `<h1>על המבחן</h1>|<fieldset><legend>איזה מרחק?</legend><div class="opts">${opt('dist', 2000, '2000 מטר', '', o.dist === 2000)}${opt('dist', 3000, '3000 מטר', '', o.dist === 3000)}</div></fieldset>
       <fieldset><legend>לפי איזה סטנדרט?</legend><div class="opts">${opt('sex', 'm', 'גברים', '', o.sex === 'm')}${opt('sex', 'f', 'נשים', '', o.sex === 'f')}</div></fieldset>
       <fieldset><legend>לאן מתכוננים?</legend><div class="opts">${D.CATEGORIES.map(c => opt('cat', c.id, c.name, c.note, o.cat === c.id)).join('')}</div></fieldset>`;
@@ -57,12 +81,27 @@
         <p class="small soft" style="margin-top:12px">${tg.length ? tg.map(x => tg.length > 1 ? `${x.name}: ${D.SRC[x.src]}` : D.SRC[x.src]).join('<br>') : `לא מצאנו סף שפורסם עבור ${cat(o.cat).name}. בררו מול הגורם שבוחן אתכם והזינו את הזמן.`}</p></div>`;
     }
     if (st === 4) body = `<h1>מתי מתאמנים</h1>|<fieldset><legend>באילו ימים? בין 2 ל-5</legend><div class="opts seven">${['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map((d, i) => `<label><input type="checkbox" name="days" value="${i}" aria-label="${DAYS[i]}" ${o.days.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset>
-      <fieldset><legend>כמה זמן לאימון?</legend><div class="opts three">${[20, 30, 45].map(m => opt('minutes', m, `${m} דקות`, '', o.minutes === m)).join('')}</div>${o.have === 'zero' ? '' : '<p class="small soft" style="margin-top:10px">הריצה הארוכה השבועית גדלה לאט, ויכולה להגיע לפי אחד וחצי מהזמן הזה.</p>'}</fieldset>
+      <fieldset><legend>כמה זמן לאימון?</legend><div class="opts three">${[20, 30, 45].map(m => opt('minutes', m, `${m} דקות`, '', o.minutes === m)).join('')}</div>${o.have === 'zero' ? '' : '<p class="small soft" style="margin-top:10px">הריצה הארוכה השבועית גדלה לאט, ויכולה להיות ארוכה מהזמן הזה.</p>'}</fieldset>
       <fieldset><legend>יש עלייה מתונה קרובה לרוץ בה?</legend><div class="opts">${opt('hills', 'yes', 'כן', '', o.hills)}${opt('hills', 'no', 'לא', '', !o.hills)}</div></fieldset>
       <fieldset><legend>בריאות</legend><label class="check"><input type="checkbox" id="health" ${o.health ? 'checked' : ''}><span>אין לי מחלת לב, כאבים בחזה, עילפון במאמץ, פציעה פעילה או הגבלה רפואית. אם יש, קודם אישור מרופא.</span></label></fieldset>`;
+    if (st === 5) body = `<h1>כמה אתם רצים היום</h1>|<p class="soft">עונים לפי שבוע רגיל בחודש האחרון. משם מתחילה התוכנית.</p>
+      <fieldset><legend>כמה ריצות בשבוע?</legend><div class="opts seven">${[0, 1, 2, 3, 4, 5, 6].map(x => opt('runs', x, x === 6 ? '6+' : x, '', o.now.runs === x)).join('')}</div></fieldset>
+      <div class="sub" id="q-vol" ${o.now.runs ? '' : 'hidden'}>${numIn('long', 'הריצה הארוכה ביותר, בק"מ', o.now.long, 'הכי רחוק שרצתם ברצף בשבועיים האחרונים')}
+      <div id="q-easy" ${o.now.runs > 1 ? '' : 'hidden'}>${numIn('easy', 'ריצה קלה רגילה, בק"מ', o.now.easy)}</div>
+      <fieldset><legend>כמה זמן אתם רצים ככה?</legend><div class="opts three">${opt('since', 'new', 'פחות מחודש', '', o.now.since === 'new')}${opt('since', 'mid', '1–3 חודשים', '', o.now.since === 'mid')}${opt('since', 'long', 'יותר מ-3', '', o.now.since === 'long')}</div></fieldset></div>`;
+    if (st === 6) body = `<h1>כמה מהר אתם מתאמנים</h1>|<p class="soft">אימון מהיר הוא אימון שבו נושמים כבד: אינטרוולים, פארטלק, עליות או ריצת קצב.</p>
+      <fieldset><legend>כמה אימונים מהירים בשבוע?</legend><div class="opts three">${opt('fast', 0, 'אין', 'רץ רק קל', o.now.fast === 0)}${opt('fast', 1, '1', '', o.now.fast === 1)}${opt('fast', 2, '2 ומעלה', '', o.now.fast === 2)}</div></fieldset>
+      <div class="sub" id="q-fast" ${o.now.fast ? '' : 'hidden'}><fieldset><legend>איזה אימון עשיתם לאחרונה?</legend><div class="opts">${opt('kind', 'reps', 'אינטרוולים', 'למשל 10 × 300', o.now.kind === 'reps')}${opt('kind', 'mix', 'פארטלק או עליות', '', o.now.kind === 'mix')}${opt('kind', 'tempo', 'ריצת קצב רצופה', '', o.now.kind === 'tempo')}</div></fieldset>
+      <div class="sub" id="q-reps" ${o.now.kind === 'reps' ? '' : 'hidden'}><fieldset><legend>איזה מרחק כל חזרה?</legend><div class="opts three">${[200, 300, 400, 600, 800, 1000].map(x => opt('kdist', x, x + ' מ\'', '', o.now.dist === x)).join('')}</div></fieldset>${numIn('reps', 'כמה חזרות?', o.now.reps)}
+      <fieldset><legend>כמה מנוחה בין חזרות?</legend><div class="opts">${opt('krest', 1, 'דקה או פחות', '', o.now.rest === 1)}${opt('krest', 1.5, 'דקה וחצי', '', o.now.rest === 1.5)}${opt('krest', 2, '2 דקות', '', o.now.rest === 2)}${opt('krest', 3, '3 דקות ומעלה', '', o.now.rest === 3)}</div></fieldset></div>
+      <div id="q-mins" ${['mix', 'tempo'].includes(o.now.kind) ? '' : 'hidden'}>${numIn('mins', 'כמה דקות מהירות בסך הכול?', o.now.mins, 'רק הקטעים המהירים, בלי חימום ומנוחות')}</div></div><p class="sum" id="q-sum" aria-live="polite"></p>`;
+    if (st === 7) body = `<h1>הגוף והמבחן</h1>|<fieldset><legend>היו פציעות ריצה בחצי השנה האחרונה?</legend><div class="opts one">${opt('injury', 'none', 'לא', '', o.now.injury === 'none')}${opt('injury', 'past', 'אחת, והיא עברה', '', o.now.injury === 'past')}${opt('injury', 'often', 'כמה, או אחת שחוזרת', 'העומס יעלה לאט יותר', o.now.injury === 'often')}</div></fieldset>
+      <fieldset><legend>עושים עוד ספורט מאומץ בשבוע?</legend><div class="opts three">${opt('other', 'none', 'לא', '', o.now.other === 'none')}${opt('other', 'some', '1–2 פעמים', '', o.now.other === 'some')}${opt('other', 'lots', '3 ומעלה', '', o.now.other === 'lots')}</div></fieldset>
+      <fieldset><legend>מה הכי קשה לכם במבחן?</legend><div class="opts">${opt('weak', 'air', 'נגמר האוויר', '', o.now.weak === 'air')}${opt('weak', 'pace', 'פותחים מהר ונשברים', '', o.now.weak === 'pace')}${opt('weak', 'legs', 'הרגליים כבדות', '', o.now.weak === 'legs')}${opt('weak', 'finish', 'אין כוח לסיום מהיר', '', o.now.weak === 'finish')}</div></fieldset>`;
+    const path = steps(o), at = path.indexOf(st);
     const [h, f] = body.split('|');
-    app.innerHTML = `<header class="top"><div class="prog"><i style="width:${st * 25}%"></i></div><div class="wrap">${h}</div></header><main class="wrap"><form id="onb" novalidate>${f}<p class="err" role="alert"></p><div class="two"><button type="button" class="btn alt" data-a="back">חזרה</button><button class="btn">${st === 4 ? 'לתוכנית שלי' : 'המשך'}</button></div></form></main>`;
-    scrollTo(0, 0);
+    app.innerHTML = `<header class="top"><div class="prog"><i style="width:${(at + 1) / path.length * 100}%"></i></div><div class="wrap">${h}</div></header><main class="wrap"><form id="onb" novalidate>${f}<p class="err" role="alert"></p><div class="two"><button type="button" class="btn alt" data-a="back">חזרה</button><button class="btn">${st === 4 ? 'לתוכנית שלי' : 'המשך'}</button></div></form></main>`;
+    if (st === 6) sum6(); scrollTo(0, 0);
   }
   function onbSubmit(form) {
     const o = onb, v = n => (form.querySelector(`[name=${n}]:checked`) || {}).value, fail = m => { form.querySelector('.err').textContent = m; };
@@ -72,17 +111,34 @@
       if (v('have') === 'yes') { const rd = +v('rdist'), t = readTime('r', rd), d = $('#rdate').value; if (!t) return fail(BAD_TIME); if (!d || d > now()) return fail('הזינו את תאריך הריצה.'); if (E.diff(d, now()) > E.RULES.freshDays) return fail('התוצאה בת יותר מחודשיים. בחרו "לא, או שהיא ישנה".'); if (o.rsec !== t) o.goal = null; Object.assign(o, { rdist: rd, rsec: t, rdate: d }); }
       o.have = v('have');
     }
+    const num = (id, lo, hi) => { const x = +$('#' + id).value; return x >= lo && x <= hi ? x : null; };
+    if (o.step === 5) {
+      if (v('runs') === undefined) return fail('בחרו כמה ריצות בשבוע.'); const runs = +v('runs'), n = { ...o.now, runs, long: 0, easy: 0, since: 'new' };
+      if (runs) { n.long = num('long', 0.5, 42); if (!n.long) return fail('הזינו את הריצה הארוכה, בין חצי ל-42 ק"מ.'); if (runs > 1) { n.easy = num('easy', 0.5, 30); if (!n.easy) return fail('הזינו את הריצה הקלה, בין חצי ל-30 ק"מ.'); if (n.easy > n.long) return fail('הריצה הקלה ארוכה מהריצה הארוכה. בדקו את המספרים.'); } if (!v('since')) return fail('בחרו כמה זמן אתם רצים ככה.'); n.since = v('since'); }
+      else n.fast = 0;
+      o.now = n;
+    }
+    if (o.step === 6) {
+      if (v('fast') === undefined) return fail('בחרו כמה אימונים מהירים בשבוע.'); const fast = +v('fast'), n = { ...o.now, fast, kind: null, reps: 0, dist: 0, rest: 0, mins: 0 };
+      if (fast > n.runs) return fail(`בחרתם ${n.runs === 1 ? 'ריצה אחת' : n.runs + ' ריצות'} בשבוע. אי אפשר יותר אימונים מהירים מזה.`);
+      if (fast) { n.kind = v('kind'); if (!n.kind) return fail('בחרו איזה אימון עשיתם.');
+        if (n.kind === 'reps') { n.dist = +v('kdist'); n.reps = num('reps', 1, 40); n.rest = +v('krest'); if (!n.dist || !n.reps || !n.rest) return fail('בחרו מרחק, חזרות (עד 40) ומנוחה.'); if (n.dist * n.reps > 15000) return fail('יותר מ-15 ק"מ מהירים באימון אחד? בדקו את המספרים.'); }
+        else { n.mins = num('mins', 1, 60); if (!n.mins) return fail('הזינו בין דקה ל-60 דקות.'); } }
+      o.now = n;
+    }
+    if (o.step === 7) { if (!v('injury') || !v('other') || !v('weak')) return fail('בחרו תשובה בכל שאלה.'); Object.assign(o.now, { injury: v('injury'), other: v('other'), weak: v('weak') }); }
     if (o.step === 3) { const d = $('#tdate').value, g = readTime('g', o.dist); if (!d || d < E.add(now(), 3) || d > E.add(now(), 182)) return fail('בחרו תאריך בין 3 ימים לחצי שנה מהיום.'); if (!g) return fail(BAD_TIME); Object.assign(o, { testDate: d, goal: g }); }
     if (o.step === 4) {
       const days = [...form.querySelectorAll('[name=days]:checked')].map(x => +x.value); if (days.length < 2 || days.length > 5) return fail('בחרו בין 2 ל-5 ימים.');
       if (!$('#health').checked) return fail('בלי האישור הזה אי אפשר להתחיל. אם משהו מהרשימה נכון, פנו קודם לרופא.');
+      const was = o.edit ? JSON.stringify(S.profile.now) : null, now1 = o.have === 'zero' ? undefined : o.now, moved = o.edit && now1 && JSON.stringify(now1) !== was; // מצב התחלה חדש פותח תוכנית מחדש מהיום
       const keep = o.edit ? S : { log: {}, results: [], pain: null };
-      S = { log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', start: o.edit && S.profile.testDate >= now() ? S.profile.start : now() } };
+      S = { log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now() } };
       if (o.have === 'yes') { const l = E.latest(S); if (!l || l.sec !== o.rsec || l.dist !== o.rdist || l.date !== o.rdate) { S.results.push({ date: o.rdate, dist: o.rdist, sec: o.rsec, kind: 'start' }); S.results.sort((a, b) => a.date < b.date ? -1 : 1); } }
       if (o.have === 'no') S.needTest = true;
-      onb = null; view = 'today'; save(); render(); scrollTo(0, 0); return;
+      onb = null; view = 'today'; save(); render(); scrollTo(0, 0); if (E.current(S) && (!o.edit || moved)) open(`<h2>מכאן מתחילים</h2><ul class="plain">${startNote()}</ul><button class="btn" data-a="close">הבנתי</button>`); return;
     }
-    o.step++; onboarding();
+    const path = steps(o); o.step = path[path.indexOf(o.step) + 1]; onboarding();
   }
 
   /* ---------- מסכים ---------- */
@@ -158,7 +214,8 @@
     const p = S.profile, z = E.zones(S);
     return `${top('הפרופיל שלי')}<main class="wrap"><ul class="steps"><li><span>מבחן</span><b>${p.dist} מטר, ${date(p.testDate)}</b></li><li><span>מתכוננים ל</span><b>${cat(p.cat).name}</b></li><li><span>יעד</span><b>${T(p.goal)}</b></li><li><span>ימי אימון</span><b>${p.days.map(d => DAYS[d]).join(', ')}</b></li><li><span>זמן לאימון</span><b>${p.minutes} דקות</b></li></ul>
       ${z ? `<section><h2>הקצבים שלי</h2><ul class="steps">${[['ריצה קלה', z.easy, 'easy'], ['ריצת קצב', z.tempo, 'tempo'], ['אינטרוולים', z.race, 'race']].map(([n, v, f]) => `<li><span>${n}<small class="soft" style="display:block">${E.RULES.feel[f]}</small></span><b>${pace(v)}</b></li>`).join('')}</ul><p class="small soft">אם הקצב והתחושה לא מסתדרים, למשל בחום או אחרי לילה בלי שינה, הולכים לפי התחושה.</p></section>` : ''}
-      <button class="btn" data-a="edit">שינוי יעד, ימים או תאריך</button><div class="note"><b>איפה הנתונים נשמרים</b>רק בטלפון הזה. מחיקת נתוני הדפדפן תמחק גם את התוכנית.</div><button class="link" data-a="reset">מחיקת הכול והתחלה מחדש</button></main>`;
+      ${E.current(S) ? `<section><h2>מאיפה התחלנו</h2><ul class="plain">${startNote()}</ul></section>` : p.level === 'zero' ? '' : '<div class="note"><b>יש שאלון חדש</b>ענו על כמה שאלות, והתוכנית תתחיל בדיוק ממה שאתם עושים היום.</div>'}
+      <button class="btn" data-a="edit">שינוי תשובות, יעד או ימים</button><div class="note"><b>איפה הנתונים נשמרים</b>רק בטלפון הזה. מחיקת נתוני הדפדפן תמחק גם את התוכנית.</div><button class="link" data-a="reset">מחיקת הכול והתחלה מחדש</button></main>`;
   }
   const ICON = { today: 'M5 21V4m0 0h13l-3 4 3 4H5', plan: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', progress: 'M4 19l5-6 4 3 7-9M15 7h5v5', learn: 'M14 4a1 1 0 1 0 .1 0M9 21l3-5-3-3 2-5 4 3h4M11 8L6 9l-1 3M12 16l4 1', profile: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-5 3-7 8-7s8 2 8 7' };
   function render() {
@@ -235,7 +292,7 @@
   /* ---------- אירועים ---------- */
   const A = {
     start() { onb = { step: 1, days: [0, 2, 4], minutes: 30 }; onboarding(); },
-    back() { if (onb.step === 1) { onb = null; render(); } else { onb.step--; onboarding(); } },
+    back() { if (onb.step === 1) { onb = null; render(); } else { const path = steps(onb); onb.step = path[path.indexOf(onb.step) - 1]; onboarding(); } },
     go(b) { view = b.dataset.v; render(); scrollTo(0, 0); }, open(b) { openDay(b.dataset.d); }, close() { sheet.close(); },
     play() { if (sheet.open) sheet.close(); play(); }, done: askFeel, enter() { askResult(); }, ics,
     feel(b) { const d = now(), s = plan.sessions.find(x => x.date === d); if (s && !s.done) S.log[d] = { type: s.type, feel: b.dataset.f, carried: s.carried || null, snap: snap(s) }; save(); render(); open(`<h2>נשמר</h2><p>${{ ok: 'ממשיכים לפי התוכנית.', easy: 'האימונים הבאים יהיו קצת יותר עמוסים.', hard: 'הורדנו מעט עומס מהאימונים הבאים.' }[b.dataset.f]}</p>${closeBtn}`); },
@@ -243,7 +300,7 @@
     hurt(b) { S.pain = { date: now(), level: b.dataset.l }; save(); view = 'today'; render(); open(b.dataset.l === 'light' ? `<h2>שלושה ימים בלי ריצה</h2><p>אחר כך שבוע קל, בלי אינטרוולים. אם הכאב נשאר או מחמיר, פונים לרופא.</p>${closeBtn}` : `<h2>עוצרים את התוכנית</h2><p>כאב כזה צריך בדיקה של רופא לפני שממשיכים לרוץ. התוכנית תחכה לכם.</p>${closeBtn}`); },
     resume() { S.pain = { ...S.pain, level: 'serious', resumed: now() }; save(); render(); },
     tozero() { S.profile.level = 'zero'; S.profile.start = now(); delete S.needTest; save(); render(); },
-    edit() { const p = S.profile, l = E.latest(S), fresh = l && E.diff(l.date, now()) <= E.RULES.freshDays; onb = { step: 1, edit: true, dist: p.dist, sex: p.sex, cat: p.cat, goal: p.goal, testDate: p.testDate > E.add(now(), 2) ? p.testDate : '', days: p.days.slice(), minutes: p.minutes, hills: p.hills, health: true, have: p.level === 'zero' ? 'zero' : fresh ? 'yes' : 'no', rdist: l ? l.dist : p.dist, rsec: l && l.sec, rdate: l && l.date }; onboarding(); },
+    edit() { const p = S.profile, l = E.latest(S), fresh = l && E.diff(l.date, now()) <= E.RULES.freshDays; onb = { step: 1, edit: true, now: { ...(p.now || {}) }, dist: p.dist, sex: p.sex, cat: p.cat, goal: p.goal, testDate: p.testDate > E.add(now(), 2) ? p.testDate : '', days: p.days.slice(), minutes: p.minutes, hills: p.hills, health: true, have: p.level === 'zero' ? 'zero' : fresh ? 'yes' : 'no', rdist: l ? l.dist : p.dist, rsec: l && l.sec, rdate: l && l.date }; onboarding(); },
     undo() { open(`<h2>למחוק את התוצאה האחרונה?</h2><p>הקצבים יחזרו לתוצאה שלפניה.</p><div class="two"><button class="btn" data-a="undo2">מחיקה</button><button class="btn alt" data-a="close">ביטול</button></div>`); }, undo2() { S.results.pop(); save(); sheet.close(); render(); },
     reset() { open(`<h2>למחוק הכול?</h2><p>התוכנית, האימונים והתוצאות יימחקו ואי אפשר לשחזר.</p><div class="two"><button class="btn" data-a="wipe">מחיקה</button><button class="btn alt" data-a="close">ביטול</button></div>`); }, wipe() { S = {}; save(); sheet.close(); view = 'today'; render(); scrollTo(0, 0); },
     pause() { if (timer.on) { timer.acc = spent(); timer.on = false; } else { timer.t0 = Date.now(); timer.on = true; if (timer.steps[timer.i].watch) beep(1200, 2); } paint(); }, skip() { const n = timer.steps[timer.i + 1]; if (n && n.watch) { timer.on = false; } goTo(timer.i + 1); }, prev() { timer.on = true; goTo(timer.i - 1); },
@@ -251,7 +308,14 @@
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b); });
   document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'onb') onbSubmit(e.target); if (e.target.id === 'resform') { saveResult(e.target); } });
-  document.addEventListener('change', e => { if (e.target.name === 'have') $('#res').hidden = e.target.value !== 'yes'; if (e.target.name === 'tg') { const v = +e.target.value; $('#g-m').value = Math.floor(v / 60); $('#g-s').value = v % 60; } });
+  document.addEventListener('input', () => sum6());
+  document.addEventListener('change', e => {
+    const n = e.target.name, x = e.target.value;
+    if (n === 'runs') { $('#q-vol').hidden = x === '0'; $('#q-easy').hidden = +x < 2; }
+    if (n === 'fast') $('#q-fast').hidden = x === '0';
+    if (n === 'kind') { $('#q-reps').hidden = x !== 'reps'; $('#q-mins').hidden = x === 'reps'; }
+    sum6();
+    if (e.target.name === 'have') $('#res').hidden = e.target.value !== 'yes'; if (e.target.name === 'tg') { const v = +e.target.value; $('#g-m').value = Math.floor(v / 60); $('#g-s').value = v % 60; } });
   let day = now(); document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (timer && !lock) wake(); if (day !== now() && !timer && !onb && !sheet.open) { day = now(); render(); } });
   render();
 })();

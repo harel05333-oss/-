@@ -129,3 +129,35 @@ test('hills start short and grow inside the base period', () => {
   const h = E.build(mk({ hills: true, testDate: E.add(T, 112) }), T).sessions.filter(s => s.type === 'hills').map(s => s.steps.find(x => x.kind === 'work').sec);
   assert.deepEqual(h, [30, 45, 60, 45]);
 });
+
+const NOW = { runs: 3, long: 7, easy: 5, since: 'long', fast: 1, kind: 'reps', reps: 10, dist: 300, rest: 1.5, injury: 'none', other: 'none', weak: 'air' };
+test('current state: 300x10 is 3 km hard, same as 200x15 and about 400x8', () => {
+  const c = E.current(mk({ now: NOW })); assert.equal(c.sess, 3); assert.equal(c.hard, 3); assert.equal(c.km, 18);
+  assert.deepEqual(E.equal(3).map(x => `${x.dist}x${x.reps}`), ['200x15', '300x10', '400x8']);
+});
+test('plan starts from the current state', () => {
+  const get = (now, o = {}) => E.build(mk({ now: { ...NOW, ...now }, minutes: 45, testDate: E.add(T, 28), ...o }, 780), T).sessions, iv = s => s.filter(x => x.type === 'intervals')[0];
+  assert.match(iv(get({ fast: 0, kind: null })).main, /^5 × 200/); assert.match(iv(get({})).main, /^10 × 300/);
+  assert.match(iv(get({ dist: 200, reps: 15, rest: 1 })).main, /^15 × 200/); assert.match(iv(get({ dist: 400, reps: 8, rest: 2 })).main, /^8 × 400/);
+  assert.equal(get({}).find(s => s.type === 'long').km, 7);
+});
+test('questionnaire answers: any mix builds a safe plan', () => {
+  for (const runs of [0, 1, 3, 6]) for (const fast of [0, 1, 2]) for (const k of [{ kind: 'reps', dist: 200, reps: 5 }, { kind: 'reps', dist: 1000, reps: 6 }, { kind: 'tempo', mins: 20 }]) for (const injury of ['none', 'often']) for (const other of ['none', 'lots']) for (const weak of ['legs', 'finish']) for (const minutes of [20, 45]) for (const len of [14, 56, 112]) {
+    if (fast > runs) continue;
+    const now = { ...NOW, runs, long: runs ? 5 : 0, easy: runs > 1 ? 4 : 0, fast, ...k, injury, other, weak }, st = mk({ now, minutes, hills: true, days: [0, 2, 4, 5], testDate: E.add(T, len) }, 850), p = E.build(st, T).sessions, tag = JSON.stringify([runs, fast, k, injury, other, weak, minutes, len]);
+    p.forEach(s => assert.ok(s.main && s.steps.length && s.steps.every(x => x.sec > 0 && Number.isFinite(x.sec)), tag));
+    p.forEach(s => { if (!s.isTest && s.type !== 'long') assert.ok(s.minutes <= minutes * 1.35 + 3, `${tag} ${s.main} ${s.minutes}`); });
+    const w1 = E.weekVolume(p.filter(s => s.week === 1), st); assert.ok(w1.hard <= Math.max(1, E.current(st).hard) + 1.3, `${tag} week 1 hard ${w1.hard}`);
+    if (other === 'lots') assert.ok(!p.some(s => ['tempo', 'short'].includes(s.type)), tag);
+    if (injury === 'often' && len > 40) assert.ok(p.some(s => s.week === 3 && s.deload), tag);
+  }
+});
+test('200 then 300 then 400, one change a week', () => {
+  const iv = E.build(mk({ now: { ...NOW, fast: 0 }, testDate: E.add(T, 112) }, 850), T).sessions.filter(s => s.type === 'intervals' && s.phase === 'build' && !s.deload);
+  iv.forEach((s, i) => { if (!i) return; const p = iv[i - 1]; assert.ok(s.dist >= p.dist); assert.ok(s.reps * s.dist - p.reps * p.dist <= 401, `${p.main} > ${s.main}`); });
+  assert.ok(iv[0].dist <= 300 && iv.at(-1).dist > iv[0].dist);
+});
+test('long run always has room to grow from the current one', () => {
+  const km = E.build(mk({ now: { ...NOW, long: 6 }, testDate: E.add(T, 56) }), T).sessions.filter(s => s.type === 'long').map(s => s.km);
+  assert.deepEqual(km.slice(0, 5), [6, 6.5, 7, 5, 7.5]);
+});

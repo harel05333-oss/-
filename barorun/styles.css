@@ -34,6 +34,7 @@ button, .btn { font: inherit; color: inherit; cursor: pointer }
 .btn:active { transform: translateY(1px) }
 .link { background: none; border: 0; padding: 10px 0; min-height: 44px; color: var(--accent); font-weight: 700; text-align: start; text-decoration: underline; text-underline-offset: 3px }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; box-shadow: 0 0 0 2px #1f1310 }
+.sub { display: grid; gap: 22px } .sum { font-weight: 500 } .sum:empty { display: none } .plain { display: grid; gap: 10px; padding-inline-start: 20px } .plain li { list-style: disc }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
 .note { background: var(--panel); border-radius: 8px; padding: 14px 16px }
 .note b { display: block }
