@@ -138,7 +138,7 @@
       if (!$('#health').checked) return fail('בלי האישור הזה אי אפשר להתחיל. אם משהו מהרשימה נכון, פנו קודם לרופא.');
       const was = o.edit ? JSON.stringify(S.profile.now) : null, now1 = o.have === 'zero' ? undefined : o.now, moved = o.edit && now1 && JSON.stringify(now1) !== was; // מצב התחלה חדש פותח תוכנית מחדש מהיום
       const keep = o.edit ? S : { log: {}, results: [], pain: null };
-      S = { ...(keep.cal ? { cal: keep.cal } : {}), ...(keep.chat ? { chat: keep.chat } : {}), runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now(), ...Object.fromEntries(['hour', 'remind'].filter(k => keep.profile && keep.profile[k]).map(k => [k, keep.profile[k]])) } };
+      S = { ...(keep.cal ? { cal: keep.cal } : {}), ...(keep.chat ? { chat: keep.chat } : {}), ...(keep.custom ? { custom: keep.custom } : {}), ...(keep.sched ? { sched: keep.sched } : {}), runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now(), ...Object.fromEntries(['hour', 'remind'].filter(k => keep.profile && keep.profile[k]).map(k => [k, keep.profile[k]])) } };
       if (o.have === 'yes') { const l = E.latest(S); if (!l || l.sec !== o.rsec || l.dist !== o.rdist || l.date !== o.rdate) { S.results.push({ date: o.rdate, dist: o.rdist, sec: o.rsec, kind: 'start' }); S.results.sort((a, b) => a.date < b.date ? -1 : 1); } }
       if (o.have === 'no') S.needTest = true;
       onb = null; view = 'today'; save(); render(); scrollTo(0, 0); if (E.current(S) && (!o.edit || moved)) open(`<h2>מכאן מתחילים</h2>${S.needTest ? '' : realBox(E.realism(S, now()))}<ul class="plain">${startNote()}</ul><button class="btn" data-a="close">הבנתי</button>`); return;
@@ -176,20 +176,20 @@
   const fast = steps => steps.map((x, i) => x.kind === 'work' && !x.move && !x.watch ? i : -1).filter(i => i >= 0);
   const laps = (steps, at) => { const f = fast(steps); return f.length < 2 || f.length > 20 ? '' : `<div class="laps" aria-hidden="true">${f.map(i => `<i class="${at < 0 || i < at ? 'on' : i === at ? 'cur' : ''}"></i>`).join('')}</div>`; };
   // זמן התאוששות עד האימון המהיר הבא
-  const HOUR = 36e5, hoursOf = type => E.RULES.recover[type] || 0, clock = () => S.profile.hour || '18:00';
+  const HOUR = 36e5, hoursOf = s => s.recover != null ? s.recover : E.RULES.recover[s.type] || 0, clock = () => S.profile.hour || '18:00';
   const at = (d, h) => new Date(`${d}T${h || clock()}:00`).getTime();
   const when = t => { const d = new Date(t); return `יום ${DAYS[d.getDay()]} ${date(E.iso(d))}${d.getHours() < 6 ? ' בבוקר' : ''}` + (d.getHours() < 6 ? '' : ` ב-<span class="ltr num">${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</span>`); };
   function lastHard() {
-    const L = Object.keys(S.log).map(d => ({ t: S.log[d].at || at(d), h: hoursOf(S.log[d].type), title: S.log[d].snap ? S.log[d].snap.title : 'האימון' }));
-    S.results.forEach(r => { if (!S.log[r.date] || !hoursOf(S.log[r.date].type)) L.push({ t: at(r.date), h: hoursOf('test'), title: 'המבחן' }); });
+    const L = Object.keys(S.log).map(d => ({ t: S.log[d].at || at(d), h: hoursOf(S.log[d]), title: S.log[d].snap ? S.log[d].snap.title : 'האימון' }));
+    S.results.forEach(r => { if (!S.log[r.date] || !hoursOf(S.log[r.date])) L.push({ t: at(r.date), h: hoursOf({ type: 'test' }), title: 'המבחן' }); });
     return L.filter(x => x.h).map(x => ({ ...x, free: x.t + x.h * HOUR })).sort((a, b) => b.free - a.free)[0];
   }
   function tooSoon(s) {
-    const l = hoursOf(s.type) && !s.done ? lastHard() : null; if (!l || l.free <= Date.now()) return '';
+    const l = hoursOf(s) && !s.done ? lastHard() : null; if (!l || l.free <= Date.now()) return '';
     return `<div class="note"><b>עוד מוקדם לאימון מהיר</b>אחרי ${l.title} צריך לפחות ${l.h} שעות. עדיף להתחיל מ${when(l.free)}, או לרוץ היום קל.</div>`;
   }
   function workout(s, isToday) {
-    return `<section class="${isToday ? 'card' : ''}"><div class="top-row"><div>${isToday ? '<span class="eyebrow">האימון של היום</span>' : ''}<h2>${s.title}</h2></div>${s.minutes ? `<span class="chip">${s.minutes} דקות</span>` : ''}</div><p><b>${s.main}</b>${s.pace ? `<br>${s.isTest ? 'קצב יעד ' : 'קצב '}${pace(s.pace)}` : ''}</p><p class="soft">${s.why || ''}</p>${hoursOf(s.type) && s.type !== 'official' ? `<p class="small"><b>התאוששות:</b> לפחות ${hoursOf(s.type)} שעות עד האימון המהיר הבא. ריצה קלה באמצע מותרת.</p>` : ''}${isToday && !s.paused ? tooSoon(s) : ''}${laps(s.steps, -1)}
+    return `<section class="${isToday ? 'card' : ''}"><div class="top-row"><div>${isToday ? '<span class="eyebrow">האימון של היום</span>' : ''}<h2>${s.title}</h2></div>${s.minutes ? `<span class="chip">${s.minutes} דקות</span>` : ''}</div><p><b>${s.main}</b>${s.pace ? `<br>${s.isTest ? 'קצב יעד ' : 'קצב '}${pace(s.pace)}` : ''}</p><p class="soft">${s.why || ''}</p>${hoursOf(s) && s.type !== 'official' ? `<p class="small"><b>התאוששות:</b> לפחות ${hoursOf(s)} שעות עד האימון המהיר הבא. ריצה קלה באמצע מותרת.</p>` : ''}${isToday && !s.paused ? tooSoon(s) : ''}${laps(s.steps, -1)}
       ${s.done ? `<div class="pill">${I('ok', 20)}<span>בוצע. ${{ easy: 'היה קל', ok: 'היה בול', hard: 'היה קשה' }[s.done.feel] || ''}${s.done.run && s.done.run.km ? `<br>${runLine(s.done.run)}` : ''}</span></div>` : isToday && !s.paused ? `<button class="btn" data-a="play">${I('play', 22)}${s.isTest ? 'מתחילים חימום וטסט' : 'מתחילים אימון'}</button><button class="link" data-a="${s.isTest ? 'enter' : 'done'}">${s.isTest ? 'כבר רצתי, הזנת תוצאה' : 'סיימתי בלי הטיימר'}</button>` : ''}
       ${s.steps.length ? `<details ${s.steps.length < 4 ? 'open' : ''}><summary>שלבי האימון</summary>${stepsList(s)}</details>` : ''}</section>`;
   }
@@ -265,6 +265,7 @@
     const p = S.profile, z = E.zones(S);
     return `${top('הפרופיל שלי')}<main class="wrap"><ul class="steps"><li><span>מבחן</span><b>${p.dist} מטר, ${date(p.testDate)}</b></li><li><span>מתכוננים ל</span><b>${cat(p.cat).name}</b></li><li><span>יעד</span><b>${T(p.goal)}</b></li><li><span>ימי אימון</span><b>${p.days.map(d => DAYS[d]).join(', ')}</b></li><li><span>זמן לאימון</span><b>${p.minutes} דקות</b></li></ul>
       <button class="day next" data-a="go" data-v="learn"><span><b>טכניקה וידע</b><small>תרגילים, תזונה ושאלות נפוצות</small></span>${I('next')}</button>
+      <button class="day next" data-a="go" data-v="mine"><span><b>האימונים שלי</b><small>${(S.custom || []).length ? `${S.custom.length} אימונים שמורים. יצירה ועריכה` : 'בונים אימון לבד: חימום, חלק עיקרי ושחרור'}</small></span>${I('next')}</button>
       ${z ? calc(p) : p.level === 'zero' ? '<section><h2>הקצבים שלי</h2><p>הקצבים יחושבו אחרי הטסט הראשון. עד אז רצים לאט, בקצב שאפשר לדבר בו.</p></section>' : '<section><h2>הקצבים שלי</h2><p>הקצבים יחושבו אחרי מבחן הפתיחה.</p></section>'}
       ${E.current(S) ? `<section><h2>מאיפה התחלנו</h2><ul class="plain">${startNote()}</ul></section>` : p.level === 'zero' ? '' : '<div class="note"><b>יש שאלון חדש</b>ענו על כמה שאלות, והתוכנית תתחיל בדיוק ממה שאתם עושים היום.</div>'}
       <button class="btn" data-a="edit">שינוי תשובות, יעד או ימים</button><div class="note"><b>איפה הנתונים נשמרים</b>רק בטלפון הזה. מהריצות נשמרים מרחק, זמן וקצב, בלי המסלול עצמו. מחיקת נתוני הדפדפן תמחק הכול.</div><button class="link" data-a="reset">מחיקת הכול והתחלה מחדש</button></main>`;
@@ -274,7 +275,8 @@
     if (onb) return onboarding();
     if (!S.profile) return welcome();
     plan = S.needTest ? null : E.build(S, now());
-    app.innerHTML = { today, plan: planView, progress, learn, profile, chat: chatView }[view]() + (view === 'chat' ? '' : `<button class="fab" data-a="go" data-v="chat" aria-label="שאלו את המאמן">${CHAT_ICON}</button>`);
+    schedule();
+    app.innerHTML = { build: buildView, mine: mineView, today, plan: planView, progress, learn, profile, chat: chatView }[view]() + (['chat', 'build'].includes(view) ? '' : `<button class="fab" data-a="go" data-v="chat" aria-label="שאלו את המאמן">${CHAT_ICON}</button>`);
     if (view === 'chat') chatEnd();
     nav.hidden = false;
     nav.innerHTML = `<div>${[['today', 'היום'], ['plan', 'תוכנית'], 0, ['progress', 'התקדמות'], ['profile', 'פרופיל']].map(x => x || ['']).map(([v, n]) => !v ? `<button class="run" data-a="run"><i>${I('learn', 30)}</i>ריצה</button>` : `<button data-a="go" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${I(v === view ? ICON[v] : OFF[v] || v)}${n}</button>`).join('')}</div>`;
@@ -293,13 +295,13 @@
     const slow = !a && !r.free && r.km > 1 && r.easy && r.sec / r.km < r.easy * 0.97 ? 'רצתם מהר מדי לריצה קלה. בפעם הבאה מאטים, כדי להגיע רעננים לאימון הבא.' : '';
     open(`<h2>${r.title}</h2>${r.km ? `<dl class="stats"><div><dt>ק"מ</dt><dd>${T2(r.km)}</dd></div><div><dt>זמן</dt><dd>${T(r.sec)}</dd></div><div><dt>לק"מ</dt><dd>${T(r.sec / r.km)}</dd></div></dl>` : `<p>${T(r.sec)} דקות. המרחק לא נמדד.</p>`}
       ${a ? `<ul class="steps"><li><span>קצב הקטעים המהירים</span><b>${T(a.pace)}</b></li><li><span>היעד</span><b>${T(a.target)}</b></li></ul>` : ''}${pc ? `<p class="small">לפי ה-GPS, בערך: <span class="ltr num">${r.reps.map(E.fmt).join(' · ')}</span></p><p>${esc(coachPace(pc))}</p>` : say || slow ? `<p>${say || slow}</p>` : ''}${pc ? `<button class="link" data-a="ask" data-q="איך היו האינטרוולים שלי?">לשאול את המאמן על האימון</button>` : ''}
-      ${!can ? closeBtn : r.free ? `<p>לספור את זה בתור האימון של היום, ${s.title}?</p><button class="btn" data-a="count">כן, לסמן כבוצע</button><button class="btn alt" data-a="close">לא, זו ריצה נוספת</button>` : feelBtns}`);
+      ${!can ? closeBtn : r.free || r.extra ? `<p>לספור את זה בתור האימון של היום, ${s.title}?</p><button class="btn" data-a="count">כן, לסמן כבוצע</button><button class="btn alt" data-a="close">לא, זו ריצה נוספת</button>` : feelBtns}`);
   }
   function runSheet() {
     const p = S.profile, s = S.needTest ? null : plan.sessions.find(x => x.date === now()), hurt = plan && plan.painPaused;
     if (hurt) return open(`<h2>עכשיו נחים</h2><p>דיווחתם על כאב, אז לא רצים כרגע. כשהכאב עובר, לוחצים על "הכאב עבר" במסך היום.</p>${closeBtn}`);
     open(`<h2>יוצאים לרוץ</h2>${S.needTest ? `<section class="card"><h3>מבחן פתיחה</h3><p>חימום ואז ${p.dist} מטר על זמן.</p><button class="btn" data-a="play">${I('play', 22)}מתחילים</button></section>` : s && !s.done ? workout(s, true) : `<p>${s ? 'האימון של היום כבר בוצע.' : 'היום יום מנוחה בתוכנית. אם בכל זאת יוצאים, רצים קל וקצר.'}</p>`}
-      <button class="btn alt" data-a="free">${I('learn', 22)}ריצה חופשית</button><p class="small soft">הטלפון מודד מרחק וקצב ב-GPS. משאירים את המסך פתוח בזמן הריצה.</p>${closeBtn}`);
+      <button class="btn alt" data-a="free">${I('learn', 22)}ריצה חופשית</button>${hurt ? '' : (S.custom || []).slice(0, 3).map(w => `<button class="btn alt" data-a="playown" data-id="${w.id}">${w.name}</button>`).join('')}<button class="link" data-a="mine">האימונים שלי</button><p class="small soft">הטלפון מודד מרחק וקצב ב-GPS. משאירים את המסך פתוח בזמן הריצה.</p>${closeBtn}`);
   }
   function askGoal() { const p = S.profile; open(`<h2>יעד ל-${p.dist} מטר</h2><form id="goalform" novalidate>${timeIn('ng', p.goal)}<p class="err" role="alert"></p><button class="btn">שמירה</button><button type="button" class="link" data-a="close">ביטול</button></form>`); }
   function saveGoal(form) { const g = readTime('ng', S.profile.dist); if (!g) { form.querySelector('.err').textContent = BAD_TIME; return; } S.profile.goal = g; delete S.profile.dream; save(); render(); const r = E.realism(S, now()); if (r && !r.zero) open(`<h2>היעד עודכן</h2>${realBox(r)}${closeBtn}`); else sheet.close(); }
@@ -323,7 +325,7 @@
   function openDay(d) {
     const s = plan.sessions.find(x => x.date === d); if (!s) return; const fut = d > now() && !s.paused;
     const cal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('barorun: ' + s.title)}&details=${encodeURIComponent(calText(s))}&dates=${stampOf(d)}/${stampOf(d, Math.max(15, s.minutes || 60))}&ctz=Asia/Jerusalem`;
-    open(`<p class="soft">יום ${DAYS[E.parse(d).getDay()]}, ${date(d)}</p>${workout(s, d === now())}${fut ? `<a class="link" href="${cal}" target="_blank" rel="noopener">הוספה ליומן Google</a>` : ''}${closeBtn}`);
+    open(`<p class="soft">יום ${DAYS[E.parse(d).getDay()]}, ${date(d)}</p>${workout(s, d === now())}${s.type === 'custom' && !s.done && d >= now() ? `<button class="link" data-a="unsched" data-d="${d}">הסרה מהיום הזה</button>` : ''}${fut ? `<a class="link" href="${cal}" target="_blank" rel="noopener">הוספה ליומן Google</a>` : ''}${closeBtn}`);
   }
   const REMIND = { 60: 'שעה לפני', 180: '3 שעות לפני', eve: 'ערב לפני' };
   const upcoming = () => plan.sessions.filter(s => s.date >= now() && !s.done && !s.paused), sign = L => L.map(s => `${s.date} ${s.title} ${s.main}`).join('|');
@@ -336,7 +338,7 @@
       ${calOld() ? '<div class="note"><b>היומן לא מעודכן</b>התוכנית או השעה השתנו מאז ההוספה האחרונה.</div>' : ''}
       ${window.top === window || DL ? `<button class="btn alt" data-a="ics">${S.cal ? 'עדכון היומן' : 'הוספת כל האימונים ליומן'}</button><p class="small soft">נפתח קובץ, ומאשרים הוספה ליומן. מתאים ליומן של אייפון, Google ו-Outlook.</p>` : '<p class="soft">כאן בתצוגה המקדימה אפשר להוסיף כל אימון בנפרד: פותחים אימון עתידי ולוחצים על הוספה ליומן Google.</p>'}</section>`;
   }
-  const calText = s => [s.main, s.pace ? `קצב: ${Array.isArray(s.pace) ? s.pace.map(E.fmt).join('–') : E.fmt(s.pace)} לק"מ` : '', hoursOf(s.type) && s.type !== 'official' ? `התאוששות: לפחות ${hoursOf(s.type)} שעות עד האימון המהיר הבא` : ''].filter(Boolean).join('\n');
+  const calText = s => [s.main, s.pace ? `קצב: ${Array.isArray(s.pace) ? s.pace.map(E.fmt).join('–') : E.fmt(s.pace)} לק"מ` : '', hoursOf(s) && s.type !== 'official' ? `התאוששות: לפחות ${hoursOf(s)} שעות עד האימון המהיר הבא` : ''].filter(Boolean).join('\n');
   const stampOf = (d, min = 0) => { const x = new Date(at(d) + min * 6e4), p = n => String(n).padStart(2, '0'); return `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`; };
   // שורה ביומן מוגבלת ל-75 בתים, ועברית תופסת שני בתים לאות
   const fold = l => { const enc = new TextEncoder(), out = []; let c = '', n = 0; for (const ch of l) { const b = enc.encode(ch).length; if (n + b > 73) { out.push(c); c = ' '; n = 1; } c += ch; n += b; } return [...out, c].join('\r\n'); };
@@ -354,6 +356,98 @@
     if (DL) { DL.save({ filename: 'barorun.ics', data: new Blob([text], { type: 'text/calendar' }) }).then(mark, () => open(`<h2>הקובץ לא נשמר</h2><p>אפשר לנסות שוב, או להוסיף אימון בודד ליומן Google מתוך האימון.</p>${closeBtn}`)); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' })); a.download = 'barorun.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     mark();
+  }
+
+  /* ---------- אימונים שהרץ בונה ---------- */
+  let draft = null;
+  const ownOf = id => (S.custom || []).find(w => w.id === id);
+  const part = like => ({ reps: 4, v: 400, unit: 'm', effort: 'race', pace: null, rest: 's90', after: 's180', ...(like || {}) });
+  const P1 = (reps, v, unit, effort, rest, after) => ({ reps, v, unit, effort, pace: null, rest, after });
+  const TEMPLATES = [
+    { name: '800 ואז 400', parts: [P1(4, 800, 'm', 'race', 's120', 's180'), P1(5, 400, 'm', 'fast', 's90', 's180')] },
+    { name: 'פירמידה', parts: [200, 400, 600, 800, 600, 400, 200].map(v => P1(1, v, 'm', v <= 400 ? 'fast' : 'race', 's90', v === 800 ? 's150' : 's90')) },
+    { name: 'סולם יורד', parts: [1000, 800, 600, 400, 200].map(v => P1(1, v, 'm', v > 800 ? 'tempo' : v > 400 ? 'race' : 'fast', 's90', 's120')) },
+    { name: 'פארטלק 1-2-3-2-1', rounds: 2, roundRest: 's180', parts: [1, 2, 3, 2, 1].map(v => P1(1, v, 'min', v === 3 ? 'tempo' : 'race', 's60', 'm200')) },
+    { name: '30 על 30', rounds: 2, roundRest: 's180', parts: [P1(10, 30, 's', 'fast', 's30', 's180')] },
+    { name: 'קצב סף ואז מהירות', parts: [P1(2, 8, 'min', 'tempo', 's90', 's180'), P1(6, 200, 'm', 'fast', 'm200', 's180')] }
+  ];
+  const RESTS = [['0', 'בלי מנוחה'], ...[15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map(x => [`s${x}`, `${E.fmt(x)} הליכה`]), ...[100, 200, 400].map(x => [`m${x}`, `${x} מ' ריצה`])];
+  const UNITS = [['m', 'מטר'], ['min', 'דקות'], ['s', 'שניות']];
+  const sel = (k, L, v) => `<select data-k="${k}">${L.map(([a, b]) => `<option value="${a}" ${String(a) === String(v) ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  const num = (k, v, mode = 'numeric') => `<input type="number" inputmode="${mode}" step="any" min="0" data-k="${k}" value="${v == null ? '' : v}">`;
+  // מחליפים בתוכנית את האימון של היום שנבחר. מבחן וטסט לא מוחלפים
+  function schedule() {
+    if (!plan || !S.sched) return;
+    Object.keys(S.sched).forEach(d => {
+      const w = ownOf(S.sched[d]), i = plan.sessions.findIndex(s => s.date === d), old = plan.sessions[i]; if (!w || d < now() || S.log[d] || d >= S.profile.testDate || (old && (old.isTest || old.paused))) return;
+      const week = Math.floor(E.diff(S.profile.start, d) / 7) + 1, like = old || plan.sessions.find(s => s.week === week) || {}, s = { ...E.custom(w, S), date: d, week, phase: like.phase, near: like.near, deload: like.deload };
+      if (old) plan.sessions[i] = s; else { plan.sessions.push(s); plan.sessions.sort((a, b) => a.date < b.date ? -1 : 1); }
+    });
+  }
+  const facts = s => `<dl class="stats"><div><dt>ק"מ בערך</dt><dd>${s.km.toFixed(1)}</dd></div><div><dt>בעצימות</dt><dd>${s.hard.toFixed(1)}</dd></div><div><dt>דקות</dt><dd>${s.minutes}</dd></div></dl>`;
+  function mineView() {
+    const L = S.custom || [];
+    return `${top('האימונים שלי')}<main class="wrap"><p>בונים אימון לבד או לפי מה שהמאמן שלכם שלח, ורצים אותו עם הטיימר וה-GPS.</p><button class="btn" data-a="newown">יצירת אימון</button>
+      ${L.length ? `<section><h2>שמורים</h2><div class="days">${L.map(w => { const s = E.custom(w, S); return `<button class="day" data-a="ownsheet" data-id="${w.id}"><span><b>${w.name}</b><small>${s.main}, ${s.minutes} דק'</small></span>${I('next')}</button>`; }).join('')}</div></section>` : ''}
+      <section><h2>רעיונות להתחלה</h2><p class="soft">פותחים, משנים מה שרוצים ושומרים.</p><div class="days">${TEMPLATES.map((t, i) => `<button class="day" data-a="newown" data-t="${i}"><span><b>${t.name}</b><small>${E.custom(t, S).main}</small></span>${I('next')}</button>`).join('')}</div></section>
+      <button class="link" data-a="go" data-v="profile">חזרה לפרופיל</button></main>`;
+  }
+  function buildView() {
+    const d = draft; if (!d) { view = 'mine'; return mineView(); }
+    const ends = (k, name) => `<fieldset class="part"><legend>${name}</legend><div class="two"><label>כמה${num(`${k}.v`, d[k].v, 'decimal')}</label><label>יחידה${sel(`${k}.unit`, [['km', 'ק"מ'], ['min', 'דקות']], d[k].unit)}</label></div></fieldset>`;
+    const row = (b, i) => `<fieldset class="part"><legend>${d.parts.length > 1 ? `חלק ${i + 1}` : 'חזרות'}</legend>
+      <div class="three"><label>חזרות${num(`parts.${i}.reps`, b.reps)}</label><label>אורך${num(`parts.${i}.v`, b.v, 'decimal')}</label><label>יחידה${sel(`parts.${i}.unit`, UNITS, b.unit)}</label></div>
+      <div class="two"><label>מאמץ${sel(`parts.${i}.effort`, Object.entries(E.EFFORT), b.effort)}</label><label ${b.reps > 1 ? '' : 'hidden'} data-show="rest">מנוחה בין חזרות${sel(`parts.${i}.rest`, RESTS, b.rest)}</label></div>
+      <label ${b.effort === 'own' ? '' : 'hidden'} data-show="own">הקצב לק"מ, למשל 3:45<input type="text" inputmode="text" dir="ltr" data-k="parts.${i}.pace" value="${b.pace ? E.fmt(b.pace) : ''}"></label>
+      ${i < d.parts.length - 1 ? `<label>מנוחה לפני החלק הבא${sel(`parts.${i}.after`, RESTS, b.after)}</label>` : ''}
+      ${d.parts.length > 1 ? `<div class="tools">${i ? `<button type="button" class="link" data-a="uppart" data-i="${i}">להעלות למעלה</button>` : ''}<button type="button" class="link" data-a="cutpart" data-i="${i}">מחיקת החלק</button></div>` : ''}</fieldset>`;
+    return `${top(ownOf(d.id) ? 'עריכת אימון' : 'אימון חדש')}<main class="wrap"><form id="ownform" novalidate><label>שם האימון<input type="text" maxlength="40" data-k="name" value="${esc(d.name)}" placeholder="למשל: אימון שלישי"></label>
+      ${ends('warm', 'חימום')}<section class="mainset"><h2>חלק עיקרי</h2>${d.parts.map(row).join('')}<button type="button" class="btn alt" data-a="addpart">הוספת חלק</button>
+      <div class="two"><label>כמה סטים מהכול${sel('rounds', [1, 2, 3, 4, 5, 6].map(x => [x, x]), d.rounds)}</label><label ${d.rounds > 1 ? '' : 'hidden'} data-show="round">מנוחה בין סטים${sel('roundRest', RESTS, d.roundRest)}</label></div></section>
+      ${ends('cool', 'שחרור')}<section id="ownsum">${ownSum()}</section><p class="err" id="ownerr" role="alert"></p><button class="btn">שמירת האימון</button><button type="button" class="link" data-a="mine">ביטול</button></form></main>`;
+  }
+  // בודקים לפני שמראים או שומרים. מחזיר טקסט אם משהו לא תקין
+  function ownBad(d) {
+    if (!d.parts.length) return 'צריך לפחות חלק אחד.';
+    for (const k of ['warm', 'cool']) if (!(d[k].v >= 0 && d[k].v <= (d[k].unit === 'km' ? 20 : 120))) return `${k === 'warm' ? 'החימום' : 'השחרור'} צריך להיות עד 20 ק"מ או 120 דקות. בלי? כתבו 0.`;
+    for (const [i, b] of d.parts.entries()) {
+      const n = d.parts.length > 1 ? `בחלק ${i + 1}` : 'בחלק העיקרי', [lo, hi] = { m: [50, 30000], min: [0.25, 180], s: [5, 3600] }[b.unit];
+      if (!(Number.isInteger(b.reps) && b.reps >= 1 && b.reps <= 50)) return `${n} צריך בין 1 ל-50 חזרות.`;
+      if (!(b.v >= lo && b.v <= hi)) return `${n} האורך צריך להיות בין ${lo} ל-${hi} ${UNITS.find(u => u[0] === b.unit)[1]}.`;
+      if (b.effort === 'own' && !(b.pace >= 140 && b.pace <= 900)) return `${n} חסר קצב, למשל 3:45.`;
+    }
+    const s = E.custom(d, S); return s.minutes > 300 || s.steps.length > 250 ? 'האימון ארוך מדי. מורידים חזרות או סטים.' : '';
+  }
+  function ownSum() { const bad = ownBad(draft); if (bad) return `<p class="soft">${bad}</p>`; const s = E.custom(draft, S); return `<h2>ככה זה ייראה</h2><p><b>${s.main}</b></p>${facts(s)}${s.recover ? `<p class="small">אחרי האימון הזה: לפחות ${s.recover} שעות עד האימון המהיר הבא.</p>` : ''}${draft.parts.some(b => b.unit === 'm') ? '<p class="small soft">חזרה של מרחק נמדדת לפי הזמן שלה בקצב הזה. סיימתם קודם? לוחצים על דילוג.</p>' : ''}<details><summary>כל השלבים</summary>${stepsList(s)}</details>`; }
+  function editPart(el) {
+    if (!draft) return; const k = el.dataset.k.split('.'), last = k.pop(), o = k.reduce((x, y) => x[y], draft), v = el.value.trim();
+    if (last === 'pace') { const m = v.match(/^(\d{1,2})[:.](\d{2})$/); o.pace = m && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; }
+    else o[last] = ['reps', 'v', 'rounds'].includes(last) ? (v === '' ? null : +v) : last === 'name' ? v.replace(/[<>&]/g, '') : v;
+    const box = el.closest('fieldset, .mainset'), show = (n, on) => { const x = box && box.querySelector(`[data-show=${n}]`); if (x) x.hidden = !on; };
+    if (last === 'effort') show('own', v === 'own'); if (last === 'reps') show('rest', +v > 1); if (last === 'rounds') show('round', +v > 1);
+    if (last !== 'name') { const a = $('#ownsum'), was = a.querySelector('details'), op = was && was.open; a.innerHTML = ownSum(); if (op && a.querySelector('details')) a.querySelector('details').open = true; } $('#ownerr').textContent = '';
+  }
+  function rebuild() { const y = scrollY; render(); scrollTo(0, y); }
+  function saveOwn() {
+    const bad = ownBad(draft); if (bad) { $('#ownerr').textContent = bad; return; }
+    draft.name = draft.name.trim() || E.custom(draft, S).main; const L = S.custom || [], i = L.findIndex(w => w.id === draft.id), w = draft;
+    if (i >= 0) L[i] = w; else L.unshift(w); S.custom = L; save(); draft = null; view = 'mine'; render(); scrollTo(0, 0); ownSheet(w);
+  }
+  function ownSheet(w) {
+    const s = E.custom(w, S), days = Object.keys(S.sched || {}).filter(d => S.sched[d] === w.id && d >= now() && !S.log[d]).sort(), max = S.profile.testDate;
+    open(`<h2>${w.name}</h2><p><b>${s.main}</b></p>${facts(s)}${days.length ? `<p class="small">קבוע ל: ${days.map(d => `יום ${DAYS[E.parse(d).getDay()]} ${date(d)}`).join(', ')}</p>` : ''}
+      <button class="btn" data-a="playown" data-id="${w.id}">${I('play', 22)}מתחילים עכשיו</button>
+      ${plan && E.add(now(), 1) < max ? `<form id="schedform" data-id="${w.id}"><label>לקבוע ליום<input type="date" name="d" min="${now()}" max="${E.add(max, -1)}" value="${E.add(now(), 1)}" required></label><button class="btn alt">הוספה לתוכנית</button></form>` : ''}
+      <details><summary>שלבי האימון</summary>${stepsList(s)}</details><div class="two"><button class="btn alt" data-a="editown" data-id="${w.id}">עריכה</button><button class="btn alt" data-a="delown" data-id="${w.id}">מחיקה</button></div>${closeBtn}`);
+  }
+  function setDay(form) {
+    const d = form.elements.d.value, w = ownOf(form.dataset.id), old = plan.sessions.find(s => s.date === d); if (!d || d < now() || d >= S.profile.testDate) return;
+    const say = (h, t) => open(`<h2>${h}</h2><p>${t}</p>${closeBtn}`);
+    if (old && old.isTest) return say('ביום הזה יש טסט', 'הטסט לא זז. בחרו יום אחר לאימון.'); if (S.log[d]) return say('כבר התאמנתם ביום הזה', 'בחרו יום אחר לאימון.'); if (old && old.paused) return say('התוכנית במנוחה', 'קובעים אימונים אחרי שהכאב עובר.');
+    S.sched = { ...(S.sched || {}), [d]: w.id }; save(); render(); const me = plan.sessions.find(s => s.date === d), hr = hoursOf(me);
+    // בודקים שיש מספיק שעות התאוששות לפני ואחרי
+    const near = hr ? plan.sessions.filter(s => s !== me && !s.missed && hoursOf(s)).map(s => ({ s, gap: E.diff(s.date, d) * 24 })).find(x => x.gap > 0 ? x.gap < hoursOf(x.s) : -x.gap < hr) : null;
+    open(`<h2>נקבע ליום ${DAYS[E.parse(d).getDay()]}, ${date(d)}</h2><p>${old && old.type !== 'custom' ? `האימון החליף את ${old.title}.` : 'האימון נוסף לתוכנית.'}</p>${near ? `<div class="note"><b>קרוב מדי לאימון מהיר אחר</b>יום ${DAYS[E.parse(near.s.date).getDay()]} ${date(near.s.date)}: ${near.s.title}. צריך לפחות ${near.gap > 0 ? hoursOf(near.s) : hr} שעות ביניהם. עדיף לבחור יום אחר.</div>` : ''}${closeBtn}`);
   }
 
   /* ---------- מאמן בצ'אט ---------- */
@@ -466,19 +560,19 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
   }
   function live() { const el = player.querySelector('.live'); if (el) el.innerHTML = liveHtml(); }
 
-  function play(free) {
-    const p = S.profile, s = free ? { title: 'ריצה חופשית', steps: [{ kind: 'easy', label: 'ריצה חופשית', watch: true, free: true }] } : S.needTest ? { title: 'מבחן פתיחה', isTest: true, steps: [{ kind: 'easy', label: 'ריצה קלה לחימום', sec: 480 }, { kind: 'drill', label: 'ברכיים גבוהות', sec: 30, move: 'knees' }, { kind: 'rest', label: 'הליכה ונשימה', sec: 90 }] } : plan.sessions.find(x => x.date === now());
+  function play(free, own) {
+    const p = S.profile, s = own || (free ? { title: 'ריצה חופשית', steps: [{ kind: 'easy', label: 'ריצה חופשית', watch: true, free: true }] } : S.needTest ? { title: 'מבחן פתיחה', isTest: true, steps: [{ kind: 'easy', label: 'ריצה קלה לחימום', sec: 480 }, { kind: 'drill', label: 'ברכיים גבוהות', sec: 30, move: 'knees' }, { kind: 'rest', label: 'הליכה ונשימה', sec: 90 }] } : plan.sessions.find(x => x.date === now()));
     if (!s) return;
     const steps = s.steps.slice(); if (s.isTest) steps.push({ kind: 'work', label: `${p.dist} מטר, צאו`, watch: true, pace: S.needTest || p.level === 'zero' ? null : p.goal / p.dist * 1000 });
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
-    wake(); timer = { steps, i: 0, t0: Date.now(), acc: 0, on: true, beep: 0, test: s.isTest, free: !!free, title: s.title, type: s.type, day: now(), km: [], secs: [], easy: ['easy', 'long'].includes(s.type) && Array.isArray(s.pace) ? s.pace[0] : null, range: s.type === 'intervals' ? s.pace : null };
+    wake(); timer = { steps, i: 0, t0: Date.now(), acc: 0, on: true, beep: 0, test: s.isTest, free: !!free, title: s.title, type: s.type, day: now(), km: [], secs: [], easy: ['easy', 'long'].includes(s.type) && Array.isArray(s.pace) ? s.pace[0] : null, range: s.type === 'intervals' ? s.pace : s.range || null, own: s.type === 'custom' ? s : null, extra: !!own };
     if (s.type !== 'strength') gpsOn(); player.hidden = false; document.body.style.overflow = 'hidden'; paint(); timer.id = setInterval(tick, 200);
   }
   // סיכום הריצה מהטיימר. נשמרים רק סכומים, לא המסלול
   function record() {
     const c = timer.steps[timer.i]; if (c) timer.secs[timer.i] = (timer.secs[timer.i] || 0) + (c.watch ? spent() : Math.min(spent(), c.sec));
     const sec = Math.round(timer.secs.reduce((a, x) => a + (x || 0), 0)), g = timer.gps, km = g && g.km >= 0.1 ? Math.round(g.km * 1000) / 1000 : null, a = km ? E.analyse(timer.steps, timer.km, timer.secs) : null;
-    return { date: timer.day, title: timer.title, sec, km, free: timer.free, easy: timer.easy, ...(km && timer.range ? { reps: timer.steps.map((x, i) => x.kind === 'work' && x.sec >= 40 && timer.secs[i] >= x.sec * 0.9 && timer.km[i] > 0.1 ? Math.round(timer.secs[i] / timer.km[i]) : 0).filter(x => x > 120 && x < 900), range: timer.range } : {}), ...(a ? { hit: Math.round(a.hit * 1000) / 1000, work: a.pace, want: a.target } : {}) };
+    return { date: timer.day, title: timer.title, sec, km, free: timer.free, extra: timer.extra, own: timer.own, easy: timer.easy, ...(km && timer.range ? { reps: timer.steps.map((x, i) => x.kind === 'work' && x.sec >= 40 && timer.secs[i] >= x.sec * 0.9 && timer.km[i] > 0.1 ? Math.round(timer.secs[i] / timer.km[i]) : 0).filter(x => x > 120 && x < 900), range: timer.range } : {}), ...(a && !timer.own ? { hit: Math.round(a.hit * 1000) / 1000, work: a.pace, want: a.target } : {}) };
   }
   function keepRun(r) { if (r.sec < 60) return; S.runs = [...(S.runs || []), { date: r.date, title: r.title, sec: r.sec, km: r.km, ...(r.reps && r.reps.length ? { reps: r.reps, range: r.range } : {}) }].slice(-200); save(); }
   const spent = () => timer.acc + (timer.on ? (Date.now() - timer.t0) / 1000 : 0);
@@ -510,7 +604,17 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
     softgoal(b) { const p = S.profile; p.dream = Math.min(p.dream || p.goal, p.goal); p.goal = +b.dataset.g; save(); if (sheet.open) sheet.close(); render(); scrollTo(0, 0); },
     dream() { const p = S.profile; p.goal = p.dream; delete p.dream; save(); render(); scrollTo(0, 0); },
     count() { open(`<h2>איך היה האימון?</h2>${feelBtns}`); }, enter() { askResult(); }, ics,
-    feel(b) { const d = lastRun ? lastRun.date : now(), s = plan.sessions.find(x => x.date === d); if (s && !s.done) S.log[d] = { type: s.type, at: Date.now(), feel: b.dataset.f, carried: s.carried || null, snap: snap(s), ...(lastRun ? { run: { sec: lastRun.sec, km: lastRun.km, ...(lastRun.free || !lastRun.hit ? {} : { hit: lastRun.hit }) } } : {}) }; lastRun = null; save(); render(); open(`<h2>נשמר</h2><p>${{ ok: 'ממשיכים לפי התוכנית.', easy: 'האימונים הבאים יהיו קצת יותר עמוסים.', hard: 'הורדנו מעט עומס מהאימונים הבאים.' }[b.dataset.f]}</p>${closeBtn}`); },
+    feel(b) { const d = lastRun ? lastRun.date : now(), s = plan.sessions.find(x => x.date === d); if (s && !s.done) S.log[d] = { type: s.type, at: Date.now(), feel: b.dataset.f, carried: s.carried || null, snap: snap(s), ...(lastRun && lastRun.own ? { type: 'custom', snap: snap(lastRun.own), recover: lastRun.own.recover } : s.type === 'custom' ? { recover: s.recover } : {}), ...(lastRun ? { run: { sec: lastRun.sec, km: lastRun.km, ...(lastRun.free || !lastRun.hit ? {} : { hit: lastRun.hit }) } } : {}) }; lastRun = null; save(); render(); open(`<h2>נשמר</h2><p>${{ ok: 'ממשיכים לפי התוכנית.', easy: 'האימונים הבאים יהיו קצת יותר עמוסים.', hard: 'הורדנו מעט עומס מהאימונים הבאים.' }[b.dataset.f]}</p>${closeBtn}`); },
+    mine() { if (sheet.open) sheet.close(); view = 'mine'; render(); scrollTo(0, 0); },
+    playown(b) { const w = ownOf(b.dataset.id); if (plan && plan.painPaused) return runSheet(); if (sheet.open) sheet.close(); play(false, E.custom(w, S)); },
+    newown(b) { const t = TEMPLATES[b.dataset.t]; draft = { id: `w${Date.now()}`, name: '', warm: { v: 2, unit: 'km' }, cool: { v: 1, unit: 'km' }, rounds: 1, roundRest: 's180', parts: [part()], ...(t ? JSON.parse(JSON.stringify(t)) : {}) }; view = 'build'; render(); scrollTo(0, 0); },
+    editown(b) { draft = JSON.parse(JSON.stringify(ownOf(b.dataset.id))); if (sheet.open) sheet.close(); view = 'build'; render(); scrollTo(0, 0); },
+    addpart() { draft.parts.push(part(draft.parts.at(-1))); rebuild(); }, cutpart(b) { draft.parts.splice(+b.dataset.i, 1); rebuild(); },
+    uppart(b) { const i = +b.dataset.i; [draft.parts[i - 1], draft.parts[i]] = [draft.parts[i], draft.parts[i - 1]]; rebuild(); },
+    ownsheet(b) { ownSheet(ownOf(b.dataset.id)); },
+    delown(b) { const w = ownOf(b.dataset.id); open(`<h2>למחוק את האימון?</h2><p>${w.name}</p><div class="two"><button class="btn" data-a="delown2" data-id="${w.id}">מחיקה</button><button class="btn alt" data-a="close">ביטול</button></div>`); },
+    delown2(b) { const id = b.dataset.id; S.custom = S.custom.filter(w => w.id !== id); Object.keys(S.sched || {}).forEach(d => { if (S.sched[d] === id) delete S.sched[d]; }); save(); sheet.close(); render(); },
+    unsched(b) { delete S.sched[b.dataset.d]; save(); sheet.close(); render(); },
     ask(b) { if (sheet.open) sheet.close(); view = 'chat'; render(); say(b.dataset.q); }, forget() { S.chat = []; save(); render(); }, halt() { if (busy) busy.abort(); },
     pain() { open(`<h2>מה מרגישים?</h2><div class="note"><b>כאב בחזה, עילפון, או קוצר נשימה שלא עובר במנוחה?</b>עוצרים מיד ומתקשרים ל-101.</div><button class="btn alt" data-a="hurt" data-l="light">שריר תפוס או כאב קל</button><button class="btn alt" data-a="hurt" data-l="serious">כאב חד, בעצם, מחמיר או צליעה</button><button class="link" data-a="close">ביטול</button>`); },
     hurt(b) { S.pain = { date: now(), level: b.dataset.l }; save(); view = 'today'; render(); open(b.dataset.l === 'light' ? `<h2>שלושה ימים בלי ריצה</h2><p>אחר כך שבוע קל, בלי אינטרוולים. אם הכאב נשאר או מחמיר, פונים לרופא.</p>${closeBtn}` : `<h2>עוצרים את התוכנית</h2><p>כאב כזה צריך בדיקה של רופא לפני שממשיכים לרוץ. התוכנית תחכה לכם.</p>${closeBtn}`); },
@@ -529,10 +633,11 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
     save() { if (timer.test) { const r = record(); stopTimer(); keepRun(r); sheet.close(); render(); } else finish(); }, drop() { stopTimer(); sheet.close(); }
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b); });
-  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'onb') onbSubmit(e.target); if (e.target.id === 'chatform') { const i = $('#say'), q = i.value.trim(); if (q) say(q); } if (e.target.id === 'goalform') saveGoal(e.target); if (e.target.id === 'resform') { saveResult(e.target); } });
-  document.addEventListener('input', () => { sum6(); sum5(); });
+  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'onb') onbSubmit(e.target); if (e.target.id === 'ownform') saveOwn(); if (e.target.id === 'schedform') setDay(e.target); if (e.target.id === 'chatform') { const i = $('#say'), q = i.value.trim(); if (q) say(q); } if (e.target.id === 'goalform') saveGoal(e.target); if (e.target.id === 'resform') { saveResult(e.target); } });
+  document.addEventListener('input', e => { sum6(); sum5(); if (e.target.dataset.k) editPart(e.target); });
   document.addEventListener('change', e => {
     const n = e.target.name, x = e.target.value;
+    if (e.target.dataset.k) return editPart(e.target);
     if ((n === 'hour' && /^\d\d:\d\d$/.test(x)) || n === 'remind') { S.profile[n] = x; save(); const y = scrollY; render(); scrollTo(0, y); return; }
     if (n === 'runs') { $('#q-vol').hidden = x === '0'; $('#q-easy').hidden = +x < 2; }
     if (n === 'fast') $('#q-fast').hidden = x === '0';

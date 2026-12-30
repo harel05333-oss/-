@@ -221,3 +221,13 @@ test('interval pacing: slow end first, fading reps are called out', () => {
   assert.deepEqual([k(220, 230, 240), k(230, 225, 220), k(225, 226, 224), k(205, 206, 207), k(250, 251, 250), k(222, 240, 224)], ['fade', 'negative', 'even', 'hot', 'slow', 'uneven']);
   assert.equal(E.pacing([220, 230], [220, 230]), null);
 });
+
+test('custom workout: 4x800 + 5x400 with warm-up, rests and cool-down', () => {
+  const P = (reps, v, unit, effort, rest, after, pace = null) => ({ reps, v, unit, effort, rest, after, pace }), st = mk({}, 675), ends = { warm: { v: 2, unit: 'km' }, cool: { v: 10, unit: 'min' } };
+  const s = E.custom({ id: 'a', name: 'x', ...ends, rounds: 1, parts: [P(4, 800, 'm', 'own', 's120', 's180', 225), P(5, 400, 'm', 'own', 'm200', 's180', 210)] }, st), w = s.steps.filter(x => x.kind === 'work');
+  assert.equal(s.main, '4 × 800 מטר + 5 × 400 מטר'); assert.deepEqual([w.length, w[0].sec, w[4].sec], [9, 180, 84]); assert.ok(Math.abs(s.hard - 5.2) < 1e-6);
+  assert.deepEqual(s.steps.filter(x => x.kind === 'rest').map(x => x.sec), [120, 120, 120, 180]); assert.equal(s.steps.filter(x => /200 מטר ריצה קלה/.test(x.label)).length, 4);
+  assert.equal(s.steps[0].kind, 'easy'); assert.equal(s.steps.at(-1).sec, 600); assert.ok(s.recover >= 48);
+  const r = E.custom({ ...ends, rounds: 3, roundRest: 's240', parts: [P(2, 30, 's', 'fast', 's30', '0')] }, mk({ level: 'zero' }, null)); assert.equal(r.steps.filter(x => x.kind === 'work').length, 6); assert.equal(r.steps.filter(x => x.sec === 240).length, 2); assert.ok(r.steps.every(x => x.sec > 0));
+  assert.equal(E.custom({ ...ends, parts: [P(1, 5000, 'm', 'easy', '0', '0')] }, st).recover, 0);
+});

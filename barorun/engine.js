@@ -122,7 +122,7 @@
     const since = latest(st) ? latest(st).date : '';
     let load = 1, pace = 1, prev = null;
     Object.keys(st.log).sort().forEach(d => {
-      const f = st.log[d].feel; if (!f) return;
+      const f = st.log[d].feel; if (!f || st.log[d].type === 'custom') return; // אימון שהרץ בנה לא משנה את התוכנית
       load = clamp(load + RULES.feedback[f], RULES.adjMin, RULES.adjMax);
       if (d > since) {
         const h = (st.log[d].run || {}).hit; // מדידת GPS: מהר מהיעד בלי להתאמץ מדי, או לאט מהיעד בלי שהיה קל
@@ -238,6 +238,32 @@
   }
 
   // ק"מ של אימון: סך הכול, ומתוכו כמה בעצימות. הליכה ותרגילים לא נספרים
+  // אימון שהרץ בנה: חימום, חלקים, שחרור. rest: 's60' זה 60 שניות הליכה, 'm200' זה 200 מטר ריצה קלה
+  const distText = m => m >= 1000 && m % 500 === 0 ? `${m / 1000} ק"מ` : `${m} מטר`, secText = s => s < 60 ? `${s} שניות` : s % 60 === 0 ? minText(s / 60) : `${fmt(s)} דקות`;
+  const partText = b => { const x = b.unit === 'm' ? distText(b.v) : b.unit === 'min' ? minText(b.v) : `${b.v} שניות`; return b.reps > 1 ? `${b.reps} × ${x}` : x; };
+  const EFFORT = { easy: 'ריצה קלה', tempo: 'קצב סף', race: 'קצב אינטרוולים', fast: 'מהיר', own: 'קצב משלי' };
+  function custom(w, st) {
+    const z = zones(st) || { easy: [405, 435], tempo: 350, race: 325, fast: 310 }, known = !!zones(st), ez = (z.easy[0] + z.easy[1]) / 2, steps = []; let km = 0, hard = 0, recover = 0;
+    const run = (kind, label, sec, pace, feel) => { steps.push({ ...step(kind, label, sec / 60, known || !feel ? pace : null, null, feel), sec: Math.max(1, Math.round(sec)) }); };
+    const ends = (e, label) => { if (!e || !e.v) return; const sec = e.unit === 'km' ? e.v * ez : e.v * 60; km += sec / ez; run('easy', label, sec, z.easy, 'easy'); };
+    const rest = r => { if (!r || r === '0') return; const n = +r.slice(1); if (r[0] === 'm') { km += n / 1000; run('easy', `${n} מטר ריצה קלה`, n * ez / 1000, z.easy, 'easy'); } else run('rest', 'מנוחה בהליכה', n, null, null); };
+    ends(w.warm, 'ריצה קלה לחימום');
+    const R = w.rounds || 1;
+    for (let r = 1; r <= R; r++) w.parts.forEach((b, bi) => {
+      const pace = b.effort === 'own' ? b.pace : b.effort === 'easy' ? ez : z[b.effort], slow = b.effort === 'easy' || (b.effort === 'own' && pace >= z.easy[0]), sec = b.unit === 'm' ? b.v * pace / 1000 : b.unit === 'min' ? b.v * 60 : b.v;
+      const what = b.unit === 'm' ? distText(b.v) : slow ? 'ריצה קלה' : EFFORT[b.effort] === 'קצב משלי' ? 'קטע מהיר' : EFFORT[b.effort], own = b.effort === 'own';
+      if (!slow) recover = Math.max(recover, pace <= z.fast + 3 ? RULES.recover.short : pace <= z.race + 5 ? RULES.recover.intervals : RULES.recover.tempo);
+      for (let i = 1; i <= b.reps; i++) {
+        km += sec / pace; if (!slow) hard += sec / pace;
+        run(slow ? 'easy' : 'work', `${R > 1 ? `סט ${r}: ` : ''}${what}${b.reps > 1 ? `, ${i} מתוך ${b.reps}` : ''}`, sec, own ? pace : b.effort === 'easy' ? z.easy : pace, own ? null : b.effort === 'fast' ? 'race' : b.effort);
+        if (i < b.reps) rest(b.rest);
+      }
+      if (bi < w.parts.length - 1) rest(b.after); else if (r < R) rest(w.roundRest);
+    });
+    ends(w.cool, 'ריצה קלה לשחרור');
+    const list = w.parts.map(partText).join(' + '), paces = [...new Set(w.parts.map(b => b.effort === 'own' ? b.pace : z[b.effort]))];
+    return { type: 'custom', custom: w.id, title: w.name || 'האימון שלי', main: R > 1 ? `${R} סטים של ${list}` : list, why: '', steps, minutes: mins(steps), km, hard, recover: hard >= 0.8 ? recover : 0, range: paces.length === 1 && typeof paces[0] === 'number' && hard ? [paces[0] - RULES.paceRange, paces[0] + RULES.paceRange] : null };
+  }
   function volume(s, st) {
     const z = zones(st); if (!z || !s.steps) return { km: 0, hard: 0 };
     const easy = (z.easy[0] + z.easy[1]) / 2; let km = 0, hard = 0;
@@ -426,5 +452,5 @@
     sessions.sort((a, b) => a.date < b.date ? -1 : 1);
     return { sessions, weeks: W, cut, held: held.includes(thisWeek - 1), periods: P, missed: missed.length, feedback: fb, painBack: back, painPaused: paused(today) };
   }
-  root.BR_ENGINE = { RULES, current, careful, equal, iso, parse, add, diff, convert, fmt, latest, t3k, realism, weekVolume, volume, personalRate, periods, ready, layout, zones, paces, analyse, pacing, weeksTo, feedback, build, make, QUALITY };
+  root.BR_ENGINE = { RULES, current, careful, equal, iso, parse, add, diff, convert, fmt, latest, t3k, realism, weekVolume, volume, personalRate, periods, ready, layout, zones, paces, analyse, pacing, custom, partText, EFFORT, weeksTo, feedback, build, make, QUALITY };
 })(typeof window === 'undefined' ? module.exports : window);
