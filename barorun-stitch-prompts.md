@@ -10,7 +10,7 @@ Design a mobile app called "barorun": a personal running plan for young Israelis
 RULES FOR EVERY SCREEN
 - All UI text is in Hebrew, exactly as I write it. Layout is fully right-to-left: text aligned right, back arrow on the right. Times and paces stay left-to-right (14:29).
 - iPhone frame 390 x 844. Buttons at least 48 px high, body text at least 16 px, high contrast.
-- Look: athletics track. Brick red #B8341C, grass green #1F6B45, yellow #FFD84A as small accent, white background, dark text #1F1310. Flat colors, no gradients, no stock photos.
+- Look: athletics track. Track green #1F6B45, black #0E110F, yellow #FFD84A as small accent, white background. Flat colors, no gradients, no stock photos.
 - Fonts: Heebo for text, a heavy condensed Hebrew font for headlines, very large condensed numerals.
 - Signature element: an oval running track with a yellow dot showing progress to test day.
 - No heart rate anywhere. Only pace and breathing effort.
@@ -19,8 +19,8 @@ SCREENS
 1. Welcome: logo "barorun", headline "תוכנית ריצה אישית עד יום המבחן", text "מזינים תוצאה, יעד ותאריך. מקבלים אימונים שמתאימים לרמה שלכם.", button "בונים לי תוכנית".
 2. Questionnaire step with progress bar, title "כמה אתם רצים היום": "כמה ריצות בשבוע?" chips 0 1 2 3 4 5 6+ (3 selected); number field "הריצה הארוכה ביותר, בק"מ" = 6; number field "ריצה קלה רגילה, בק"מ" = 4; "כמה זמן אתם רצים ככה?" chips "פחות מחודש", "1–3 חודשים", "יותר מ-3". Buttons "המשך" and "חזרה".
 3. Today: oval track with "70" and "ימים למבחן"; three stats: "היום 16:10", "היעד 14:29", "שבוע 1 מתוך 10"; workout card "אינטרוולים", "8 × 400 מטר, מנוחה 2 דקות", "45 דקות", big button "מתחילים אימון"; "הבא בתור": "ריצה ארוכה קלה, 7 ק"מ"; text link "כואב לי משהו".
-4. Workout timer, full screen red: huge countdown "1:24", "400 מטר, 3 מתוך 8", "5:10 לק"מ", "נושמים כבד ומאומץ", "הבא: מנוחה בהליכה", large pause button, skip button, close button.
-5. Plan: title "התוכנית", weeks as sections. Week header "שבוע 5", tag "בנייה", line "22 ק"מ בשבוע, מהם 5.4 בעצימות" with a two-color bar (red = hard, green = easy). Rows with day, date, workout name, details, minutes. Row states: "היום", "בוצע", "פוספס", and a highlighted "טסט התקדמות".
+4. Workout timer, full screen black: huge countdown "1:24", "400 מטר, 3 מתוך 8", "5:10 לק"מ", "נושמים כבד ומאומץ", "הבא: מנוחה בהליכה", large pause button, skip button, close button.
+5. Plan: title "התוכנית", weeks as sections. Week header "שבוע 5", tag "בנייה", line "22 ק"מ בשבוע, מהם 5.4 בעצימות" with a two-color bar (black = hard, green = easy). Rows with day, date, workout name, details, minutes. Row states: "היום", "בוצע", "פוספס", and a highlighted "טסט התקדמות".
 
 Bottom navigation on screens 3 and 5, right to left: היום, תוכנית, התקדמות, טכניקה, פרופיל.
 ```
@@ -45,7 +45,7 @@ Same app, same style, Hebrew, right-to-left. Design the other questionnaire step
 Same app, same style, Hebrew, right-to-left. Design the workout screens.
 
 1. Workout details: "יום שלישי, 12.1", "אינטרוולים", "8 × 400 מטר, מנוחה 2 דקות", why line "כל החזרות באותו קצב, גם האחרונה.", then a step list with time and pace: "ריצה קלה לחימום 10:00", "ברכיים גבוהות 0:30", "עקב לישבן 0:30", "400 מטר, 1 מתוך 8, 5:10 לק"מ", "מנוחה בהליכה 2:00", "ריצה קלה לשחרור 6:00". Button "מתחילים אימון".
-2. Timer in REST state: full screen green, clearly different from the red running state at a glance. "0:48", "מנוחה בהליכה", "הבא: 400 מטר, 4 מתוך 8".
+2. Timer in REST state: full screen green, clearly different from the black running state at a glance. "0:48", "מנוחה בהליכה", "הבא: 400 מטר, 4 מתוך 8".
 3. Timer in DRILL state: "ברכיים גבוהות", "0:22", large area for a looping exercise illustration.
 4. Test stopwatch: counting up "7:42", "3000 מטר", "קצב היעד 4:50 לק"מ", very large button "סיום".
 5. Bottom sheet "איך היה האימון?": "בול" as main button, "קל מדי", "קשה מדי", link "כאב לי משהו".
@@ -82,7 +82,7 @@ Same app, same style, Hebrew, right-to-left.
 ## 6. גרסה כהה
 
 ```
-Create dark mode versions of two screens: Today and Plan. Background #17100E, text #FBF1EE, keep the red, green and yellow, and keep contrast high.
+Create dark mode versions of two screens: Today and Plan. Background #0E110F, text #F2F7F4, keep the green and yellow, and keep contrast high.
 ```
 
 ## אם משהו יוצא לא טוב

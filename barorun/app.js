@@ -1,5 +1,5 @@
 (function () {
-  const E = window.BR_ENGINE, D = window.BR_DATA, FIG = window.BR_FIG, KEY = 'barorun_v1';
+  const E = window.BR_ENGINE, D = window.BR_DATA, FIG = window.BR_FIG, I = window.BR_ICON, KEY = 'barorun_v1';
   const $ = s => document.querySelector(s), app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), player = $('#player');
   const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'], now = () => E.iso(new Date());
   const T = s => `<span class="ltr num">${E.fmt(s)}</span>`;
@@ -13,16 +13,14 @@
 
   /* ---------- מסלול ---------- */
   function oval(frac, big, cap) {
-    const lane = i => `<rect x="${14 + i * 11}" y="${14 + i * 11}" width="${332 - i * 22}" height="${212 - i * 22}" rx="${106 - i * 11}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.5"/>`;
     // מתחילים מאמצע הישורת התחתונה ורצים נגד כיוון השעון
-    const path = 'M180 209.5H249.5A89.500 89.500 0 0 0 249.500 30.500H110.500A89.500 89.500 0 0 0 110.500 209.500Z';
-    const L = 139 * 2 + 2 * Math.PI * 89.5; let s = Math.min(Math.max(frac, 0), 1) * L, x, y; const arc = Math.PI * 89.5;
-    if (s <= 69.5) { x = 180 + s; y = 209.5; } else if ((s -= 69.5) <= arc) { const a = s / 89.5; x = 249.5 + 89.5 * Math.sin(a); y = 120 + 89.5 * Math.cos(a); }
-    else if ((s -= arc) <= 139) { x = 249.5 - s; y = 30.5; } else if ((s -= 139) <= arc) { const a = s / 89.5; x = 110.5 - 89.5 * Math.sin(a); y = 120 - 89.5 * Math.cos(a); } else { x = 110.5 + s - arc; y = 209.5; }
-    return `<svg class="oval" viewBox="0 0 360 240" role="img" aria-label="${big} ${cap}">${[0, 1, 2, 3].map(lane).join('')}<rect x="58" y="58" width="244" height="124" rx="62" fill="#1f6b45" stroke="#fff" stroke-width="1.5"/>
-      <path d="${path}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="${frac > 0 ? Math.min(frac, 1) * 100 : 0.01} 200"/><path d="M180 182V226" stroke="#fff" stroke-width="3"/>
-      <circle cx="${x}" cy="${y}" r="10" fill="#ffd84a" stroke="#1f1310" stroke-width="3"/><text x="180" y="132" font-size="78">${big}</text><text class="cap" x="180" y="160">${cap}</text></svg>`;
+    const path = 'M160 132H246A58 58 0 0 0 246 16H74A58 58 0 0 0 74 132Z', arc = Math.PI * 58, L = 172 * 2 + 2 * arc; let s = Math.min(Math.max(frac, 0), 1) * L, x, y;
+    if (s <= 86) { x = 160 + s; y = 132; } else if ((s -= 86) <= arc) { const a = s / 58; x = 246 + 58 * Math.sin(a); y = 74 + 58 * Math.cos(a); }
+    else if ((s -= arc) <= 172) { x = 246 - s; y = 16; } else if ((s -= 172) <= arc) { const a = s / 58; x = 74 - 58 * Math.sin(a); y = 74 - 58 * Math.cos(a); } else { x = 74 + s - arc; y = 132; }
+    return `<div class="oval"><svg viewBox="0 0 320 148" fill="none" aria-hidden="true"><rect x="5" y="5" width="310" height="138" rx="69" fill="var(--mid)" stroke="var(--line)" stroke-width="2"/><rect x="28" y="28" width="264" height="92" rx="46" fill="var(--bg)"/><rect x="24" y="24" width="272" height="100" rx="50" stroke="var(--line)" stroke-dasharray="4 4"/>
+      <path d="${path}" stroke="var(--easy)" stroke-width="8" pathLength="100" stroke-dasharray="${frac > 0 ? Math.min(frac, 1) * 100 : 0.01} 200"/><path d="M160 120V143" stroke="var(--ink)" stroke-width="3"/><circle cx="${x}" cy="${y}" r="8.500" fill="#ffd84a" stroke="#0e110f" stroke-width="2.500"/></svg><div><b class="num">${big}</b>${cap}</div></div>`;
   }
+  const LOGO = `<div class="logo"><svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true"><rect width="44" height="44" fill="#1f6b45"/><rect x="9" y="14" width="26" height="16" rx="8" stroke="#fff" stroke-width="2.500"/><circle cx="29" cy="15" r="3.200" fill="#ffd84a"/></svg><span><b>barorun</b><small>הכנה לבר-אור</small></span></div>`;
 
   /* ---------- הרשמה ---------- */
   const opt = (name, val, label, small, on, type = 'radio') => `<label><input type="${type}" name="${name}" value="${val}" ${on ? 'checked' : ''}><span>${label}${small ? `<small>${small}</small>` : ''}</span></label>`;
@@ -34,7 +32,7 @@
   }
   const BAD_TIME = 'הזמן לא נראה תקין. בדקו דקות ושניות.';
 
-  const numIn = (id, label, val, hint) => `<label><span class="lab">${label}</span><input type="number" inputmode="decimal" step="any" min="0" id="${id}" value="${val || ''}">${hint ? `<small class="soft">${hint}</small>` : ''}</label>`;
+  const numIn = (id, label, val, hint, unit) => `<label><span class="lab">${label}</span><span class="unit"><input type="number" inputmode="decimal" step="any" min="0" id="${id}" value="${val || ''}">${unit ? `<span>${unit}</span>` : ''}</span>${hint ? `<small class="soft">${hint}</small>` : ''}</label>`;
   // סדר המסכים: מבחן, תוצאה, נפח, מהירות, גוף, יעד, ימים. מתחילים מאפס מדלגים על השאלון
   const steps = o => o.have === 'zero' ? [1, 2, 3, 4] : (o.now || {}).runs === 0 ? [1, 2, 5, 7, 3, 4] : [1, 2, 5, 6, 7, 3, 4];
   const km1 = x => Math.round(x * 10) / 10;
@@ -60,9 +58,11 @@
 
   function welcome() {
     nav.hidden = true;
-    app.innerHTML = `<header class="top"><div class="wrap"><span class="brand">barorun</span></div>${oval(0.72, 'בר-אור', '2000 או 3000 מטר')}<div class="wrap"><h1>תוכנית ריצה אישית עד יום המבחן</h1></div></header>
-      <main class="wrap"><p>מזינים תוצאה אחרונה, יעד ותאריך. מקבלים אימונים שמתאימים לרמה שלכם ומשתנים לפי איך שהלך. בלי ציוד ובלי מאמן.</p>
-      <button class="btn" data-a="start">בונים לי תוכנית</button>${FIG('run').replace('class="fig"', 'class="fig" style="max-width:260px;margin:auto"')}</main>`;
+    app.innerHTML = `<header class="head wrap">${LOGO}<span class="chip">2000 / 3000 מטר</span></header><main class="wrap">
+      <div class="oval dark" style="margin-block:22px"><svg viewBox="0 0 330 184" fill="none" aria-hidden="true"><rect x="4" y="4" width="322" height="176" rx="88" fill="#0e110f" stroke="var(--line)" stroke-width="2"/><rect x="22" y="22" width="286" height="140" rx="70" stroke="#fff" stroke-width="2"/><rect x="36" y="36" width="258" height="112" rx="56" stroke="#fff" stroke-width="1.500" stroke-dasharray="6 6"/><rect x="48" y="48" width="234" height="88" rx="44" fill="#1f6b45"/><path d="M220 8V48" stroke="#fff" stroke-width="3.500"/><circle cx="102" cy="22" r="10" fill="#ffd84a" stroke="#0e110f" stroke-width="2.500"/></svg><div>יעד לוחמים, 3000 מטר<b>14:29</b></div></div>
+      <section><h1>תוכנית ריצה אישית עד יום המבחן</h1><p class="soft" style="font-size:18px">מזינים תוצאה, יעד ותאריך. מקבלים אימונים שמתאימים לרמה שלכם ומשתנים לפי איך שהלך.</p></section>
+      <div class="stats why"><div>${I('speed', 22)}קצב אישי</div><div>${I('air', 22)}לפי נשימה</div><div>${I('bag', 22)}בלי ציוד</div></div>
+      <button class="btn" data-a="start">בונים לי תוכנית${I('go', 22)}</button></main>`;
   }
 
   function onboarding() {
@@ -85,22 +85,22 @@
       <fieldset><legend>יש עלייה מתונה קרובה לרוץ בה?</legend><div class="opts">${opt('hills', 'yes', 'כן', '', o.hills)}${opt('hills', 'no', 'לא', '', !o.hills)}</div></fieldset>
       <fieldset><legend>בריאות</legend><label class="check"><input type="checkbox" id="health" ${o.health ? 'checked' : ''}><span>אין לי מחלת לב, כאבים בחזה, עילפון במאמץ, פציעה פעילה או הגבלה רפואית. אם יש, קודם אישור מרופא.</span></label></fieldset>`;
     if (st === 5) body = `<h1>כמה אתם רצים היום</h1>|<p class="soft">עונים לפי שבוע רגיל בחודש האחרון. משם מתחילה התוכנית.</p>
-      <fieldset><legend>כמה ריצות בשבוע?</legend><div class="opts seven">${[0, 1, 2, 3, 4, 5, 6].map(x => opt('runs', x, x === 6 ? '6+' : x, '', o.now.runs === x)).join('')}</div></fieldset>
-      <div class="sub" id="q-vol" ${o.now.runs ? '' : 'hidden'}>${numIn('long', 'הריצה הארוכה ביותר, בק"מ', o.now.long, 'הכי רחוק שרצתם ברצף בשבועיים האחרונים')}
-      <div id="q-easy" ${o.now.runs > 1 ? '' : 'hidden'}>${numIn('easy', 'ריצה קלה רגילה, בק"מ', o.now.easy)}</div>
+      <fieldset><legend>כמה ריצות בשבוע?</legend><div class="opts seven nums">${[0, 1, 2, 3, 4, 5, 6].map(x => opt('runs', x, x === 6 ? '6+' : String(x), '', o.now.runs === x)).join('')}</div></fieldset>
+      <div class="sub" id="q-vol" ${o.now.runs ? '' : 'hidden'}>${numIn('long', 'הריצה הארוכה ביותר', o.now.long, 'הכי רחוק שרצתם ברצף בשבועיים האחרונים', 'ק"מ')}
+      <div id="q-easy" ${o.now.runs > 1 ? '' : 'hidden'}>${numIn('easy', 'ריצה קלה רגילה', o.now.easy, '', 'ק"מ')}</div>
       <fieldset><legend>כמה זמן אתם רצים ככה?</legend><div class="opts three">${opt('since', 'new', 'פחות מחודש', '', o.now.since === 'new')}${opt('since', 'mid', '1–3 חודשים', '', o.now.since === 'mid')}${opt('since', 'long', 'יותר מ-3', '', o.now.since === 'long')}</div></fieldset></div>`;
     if (st === 6) body = `<h1>כמה מהר אתם מתאמנים</h1>|<p class="soft">אימון מהיר הוא אימון שבו נושמים כבד: אינטרוולים, פארטלק, עליות או ריצת קצב.</p>
       <fieldset><legend>כמה אימונים מהירים בשבוע?</legend><div class="opts three">${opt('fast', 0, 'אין', 'רץ רק קל', o.now.fast === 0)}${opt('fast', 1, '1', '', o.now.fast === 1)}${opt('fast', 2, '2 ומעלה', '', o.now.fast === 2)}</div></fieldset>
       <div class="sub" id="q-fast" ${o.now.fast ? '' : 'hidden'}><fieldset><legend>איזה אימון עשיתם לאחרונה?</legend><div class="opts">${opt('kind', 'reps', 'אינטרוולים', 'למשל 10 × 300', o.now.kind === 'reps')}${opt('kind', 'mix', 'פארטלק או עליות', '', o.now.kind === 'mix')}${opt('kind', 'tempo', 'ריצת קצב רצופה', '', o.now.kind === 'tempo')}</div></fieldset>
       <div class="sub" id="q-reps" ${o.now.kind === 'reps' ? '' : 'hidden'}><fieldset><legend>איזה מרחק כל חזרה?</legend><div class="opts three">${[200, 300, 400, 600, 800, 1000].map(x => opt('kdist', x, x + ' מ\'', '', o.now.dist === x)).join('')}</div></fieldset>${numIn('reps', 'כמה חזרות?', o.now.reps)}
       <fieldset><legend>כמה מנוחה בין חזרות?</legend><div class="opts">${opt('krest', 1, 'דקה או פחות', '', o.now.rest === 1)}${opt('krest', 1.5, 'דקה וחצי', '', o.now.rest === 1.5)}${opt('krest', 2, '2 דקות', '', o.now.rest === 2)}${opt('krest', 3, '3 דקות ומעלה', '', o.now.rest === 3)}</div></fieldset></div>
-      <div id="q-mins" ${['mix', 'tempo'].includes(o.now.kind) ? '' : 'hidden'}>${numIn('mins', 'כמה דקות מהירות בסך הכול?', o.now.mins, 'רק הקטעים המהירים, בלי חימום ומנוחות')}</div></div><p class="sum" id="q-sum" aria-live="polite"></p>`;
+      <div id="q-mins" ${['mix', 'tempo'].includes(o.now.kind) ? '' : 'hidden'}>${numIn('mins', 'כמה דקות מהירות בסך הכול?', o.now.mins, 'רק הקטעים המהירים, בלי חימום ומנוחות', 'דקות')}</div></div><p class="sum" id="q-sum" aria-live="polite"></p>`;
     if (st === 7) body = `<h1>הגוף והמבחן</h1>|<fieldset><legend>היו פציעות ריצה בחצי השנה האחרונה?</legend><div class="opts one">${opt('injury', 'none', 'לא', '', o.now.injury === 'none')}${opt('injury', 'past', 'אחת, והיא עברה', '', o.now.injury === 'past')}${opt('injury', 'often', 'כמה, או אחת שחוזרת', 'העומס יעלה לאט יותר', o.now.injury === 'often')}</div></fieldset>
       <fieldset><legend>עושים עוד ספורט מאומץ בשבוע?</legend><div class="opts three">${opt('other', 'none', 'לא', '', o.now.other === 'none')}${opt('other', 'some', '1–2 פעמים', '', o.now.other === 'some')}${opt('other', 'lots', '3 ומעלה', '', o.now.other === 'lots')}</div></fieldset>
       <fieldset><legend>מה הכי קשה לכם במבחן?</legend><div class="opts">${opt('weak', 'air', 'נגמר האוויר', '', o.now.weak === 'air')}${opt('weak', 'pace', 'פותחים מהר ונשברים', '', o.now.weak === 'pace')}${opt('weak', 'legs', 'הרגליים כבדות', '', o.now.weak === 'legs')}${opt('weak', 'finish', 'אין כוח לסיום מהיר', '', o.now.weak === 'finish')}</div></fieldset>`;
     const path = steps(o), at = path.indexOf(st);
     const [h, f] = body.split('|');
-    app.innerHTML = `<header class="top"><div class="prog"><i style="width:${(at + 1) / path.length * 100}%"></i></div><div class="wrap">${h}</div></header><main class="wrap"><form id="onb" novalidate>${f}<p class="err" role="alert"></p><div class="two"><button type="button" class="btn alt" data-a="back">חזרה</button><button class="btn">${st === 4 ? 'לתוכנית שלי' : 'המשך'}</button></div></form></main>`;
+    app.innerHTML = `<header class="wrap onb"><div class="bar1"><button type="button" class="round" data-a="back" aria-label="חזרה">${I('back')}</button><span>שלב ${at + 1} מתוך ${path.length}</span></div><div class="prog"><i style="width:${(at + 1) / path.length * 100}%"></i></div>${h}</header><main class="wrap" style="padding-bottom:40px"><form id="onb" novalidate>${f}<p class="err" role="alert"></p><div class="two foot"><button type="button" class="btn alt" data-a="back">חזרה</button><button class="btn">${st === 4 ? 'לתוכנית שלי' : 'המשך'}</button></div></form></main>`;
     if (st === 6) sum6(); scrollTo(0, 0);
   }
   function onbSubmit(form) {
@@ -143,21 +143,21 @@
 
   /* ---------- מסכים ---------- */
   const typeNote = s => s.done ? 'done' : '';
-  function top(title) { return `<header class="top"><div class="wrap"><h1>${title}</h1></div></header>`; }
+  function top(title, side) { return `<header class="head wrap"><h1>${title}</h1>${side ? `<span class="chip">${side}</span>` : ''}</header>`; }
   function realBox(r) {
     if (!r) return ''; const p = S.profile;
-    if (r.zero) return r.state === 'ok' ? '' : `<div class="note"><b>${r.state === 'no' ? 'התאריך קרוב מדי ליעד הזה' : 'הזמן קצר, אבל אפשר להתקדם'}</b>מהתחלה מאפס צריך בערך ${r.needWeeks} שבועות כדי לרוץ ${p.dist} מטר ברצף, ורק אז עובדים על מהירות. יש לכם ${Math.floor(r.weeks)}. לדלג על שלבים זה להיפצע. היעד הנכון כרגע: לסיים את המרחק, גם עם הליכה.</div>`;
-    if (r.met) return `<div class="note"><b>אתם כבר ביעד</b>מכאן שומרים על הכושר. אפשר לקבוע יעד מהיר יותר בפרופיל.</div>`;
-    if (r.state === 'ok') return `<div class="note"><b>היעד ריאלי</b>צריך לשפר ${T(r.now - p.goal)} דקות, וזה מתאים לזמן שנשאר.</div>`;
-    return `<div class="note"><b>${r.state === 'push' ? 'יעד שאפתני' : 'היעד לא ריאלי עד התאריך הזה'}</b>${r.state === 'push' ? 'אפשרי רק אם לא מפספסים אימונים.' : `זה ייקח ${r.overCap ? 'יותר ממחזור אימונים אחד' : `בערך ${r.needWeeks} שבועות`}, ויש לכם ${Math.max(1, Math.round(r.weeks))}.`} הערכה ליום המבחן: ${T(r.likely)}. ${r.personal ? 'מחושב לפי קצב השיפור שלכם.' : 'זו הערכה ראשונית. קצב השיפור אישי, והיא תתעדכן אחרי הטסט הראשון.'}</div>`;
+    if (r.zero) return r.state === 'ok' ? '' : `<div class="note gold"><b>${r.state === 'no' ? 'התאריך קרוב מדי ליעד הזה' : 'הזמן קצר, אבל אפשר להתקדם'}</b>מהתחלה מאפס צריך בערך ${r.needWeeks} שבועות כדי לרוץ ${p.dist} מטר ברצף, ורק אז עובדים על מהירות. יש לכם ${Math.floor(r.weeks)}. לדלג על שלבים זה להיפצע. היעד הנכון כרגע: לסיים את המרחק, גם עם הליכה.</div>`;
+    if (r.met) return `<div class="pill">${I('ok', 20)}<span>אתם כבר ביעד. אפשר לקבוע יעד מהיר יותר בפרופיל.</span></div>`;
+    if (r.state === 'ok') return `<div class="pill">${I('ok', 20)}<span>היעד ריאלי. צריך לשפר ${T(r.now - p.goal)} דקות.</span></div>`;
+    return `<div class="note gold"><b>${r.state === 'push' ? 'יעד שאפתני' : 'היעד לא ריאלי עד התאריך הזה'}</b>${r.state === 'push' ? 'אפשרי רק אם לא מפספסים אימונים.' : `זה ייקח ${r.overCap ? 'יותר ממחזור אימונים אחד' : `בערך ${r.needWeeks} שבועות`}, ויש לכם ${Math.max(1, Math.round(r.weeks))}.`} הערכה ליום המבחן: ${T(r.likely)}. ${r.personal ? 'מחושב לפי קצב השיפור שלכם.' : 'זו הערכה ראשונית. קצב השיפור אישי, והיא תתעדכן אחרי הטסט הראשון.'}</div>`;
   }
   const stepsList = s => {
     const g = []; s.steps.forEach(x => g.push(x));
     return `<ul class="steps">${g.map(x => `<li class="${x.kind}"><span>${x.label}${x.pace || x.feel ? `<small class="soft" style="display:block">${[x.pace && pace(x.pace), x.feel].filter(Boolean).join(', ')}</small>` : ''}</span><span class="ltr num">${E.fmt(x.sec)}</span></li>`).join('')}${s.isTest ? `<li class="work"><span>${S.profile.dist} מטר, על זמן</span><span></span></li>` : ''}</ul>`;
   };
   function workout(s, isToday) {
-    return `<section><h2>${s.title}</h2><p><b>${s.main}</b>${s.pace ? `, ${s.isTest ? 'קצב יעד ' : ''}${pace(s.pace)}` : ''}${s.minutes ? `<span class="soft">, כ-${s.minutes} דקות</span>` : ''}</p><p>${s.why || ''}</p>
-      ${s.done ? `<div class="note"><b>בוצע</b>${{ easy: 'היה קל', ok: 'היה בול', hard: 'היה קשה' }[s.done.feel] || ''}</div>` : isToday && !s.paused ? `<button class="btn" data-a="play">${s.isTest ? 'מתחילים חימום וטסט' : 'מתחילים אימון'}</button><button class="link" data-a="${s.isTest ? 'enter' : 'done'}">${s.isTest ? 'כבר רצתי, הזנת תוצאה' : 'סיימתי בלי הטיימר'}</button>` : ''}
+    return `<section class="${isToday ? 'card' : ''}"><div class="top-row"><div>${isToday ? '<span class="eyebrow">האימון של היום</span>' : ''}<h2>${s.title}</h2></div>${s.minutes ? `<span class="chip mint">${s.minutes} דקות</span>` : ''}</div><p><b>${s.main}</b>${s.pace ? `<br>${s.isTest ? 'קצב יעד ' : 'קצב '}${pace(s.pace)}` : ''}</p><p class="soft">${s.why || ''}</p>
+      ${s.done ? `<div class="pill">${I('ok', 20)}<span>בוצע. ${{ easy: 'היה קל', ok: 'היה בול', hard: 'היה קשה' }[s.done.feel] || ''}</span></div>` : isToday && !s.paused ? `<button class="btn" data-a="play">${I('play', 22)}${s.isTest ? 'מתחילים חימום וטסט' : 'מתחילים אימון'}</button><button class="link" data-a="${s.isTest ? 'enter' : 'done'}">${s.isTest ? 'כבר רצתי, הזנת תוצאה' : 'סיימתי בלי הטיימר'}</button>` : ''}
       ${s.steps.length ? `<details ${s.steps.length < 4 ? 'open' : ''}><summary>שלבי האימון</summary>${stepsList(s)}</details>` : ''}</section>`;
   }
   function today() {
@@ -166,35 +166,38 @@
     const s = plan.sessions.find(x => x.date === t), next = plan.sessions.find(x => x.date > t && !x.paused), real = E.realism(S, t), cur = l && p.level !== 'zero' ? E.convert(l.sec, l.dist, p.dist) : null;
     const wk = Math.min(plan.weeks, Math.floor(E.diff(p.start, t) / 7) + 1), over = left < 0;
     const official = S.results.find(r => r.kind === 'official' && r.date >= p.testDate);
-    return `<header class="top"><div class="wrap"><span class="brand">barorun</span></div>${oval(total ? 1 - Math.max(left, 0) / total : 1, Math.max(left, 0), left === 1 ? 'יום למבחן' : over ? 'המבחן עבר' : 'ימים למבחן')}
-      <dl class="pair wrap"><div><dt>היום</dt><dd>${cur ? T(cur) : 'מתחילים'}</dd></div><div><dt>היעד</dt><dd>${p.level === 'zero' ? 'לרוץ ברצף' : T(p.goal)}</dd></div><div><dt>שבוע</dt><dd>${wk} מתוך ${plan.weeks}</dd></div></dl></header>
-      <main class="wrap">${over ? `<section><h2>איך היה המבחן?</h2><p>${official ? 'התוצאה נשמרה. אפשר לקבוע מבחן ויעד חדשים.' : 'הזינו את התוצאה, ואז אפשר לקבוע יעד חדש.'}</p>${official ? '' : '<button class="btn" data-a="enter">הזנת תוצאה</button>'}<button class="btn alt" data-a="edit">יעד חדש</button></section>`
+    const phase = PHASE(plan.sessions.filter(x => x.week === wk));
+    return `${top('היום', `שבוע ${wk} מתוך ${plan.weeks}`)}<main class="wrap">${oval(total ? 1 - Math.max(left, 0) / total : 1, Math.max(left, 0), left === 1 ? 'יום למבחן' : over ? 'המבחן עבר' : 'ימים למבחן')}
+      <dl class="stats"><div><dt>היום</dt><dd class="${cur ? '' : 'txt'}">${cur ? T(cur) : 'מתחילים'}</dd></div><div><dt>היעד</dt><dd class="${p.level === 'zero' ? 'txt' : ''}">${p.level === 'zero' ? 'לרוץ ברצף' : T(p.goal)}</dd></div><div><dt>שלב בתוכנית</dt><dd class="txt">${phase || 'ריצה והליכה'}</dd></div></dl>
+      ${over || !real || !['ok'].includes(real.state) ? '' : realBox(real)}
+      ${over ? `<section><h2>איך היה המבחן?</h2><p>${official ? 'התוצאה נשמרה. אפשר לקבוע מבחן ויעד חדשים.' : 'הזינו את התוצאה, ואז אפשר לקבוע יעד חדש.'}</p>${official ? '' : '<button class="btn" data-a="enter">הזנת תוצאה</button>'}<button class="btn alt" data-a="edit">יעד חדש</button></section>`
         : S.pain && plan.painPaused ? `<section><h2>מנוחה עד שהכאב עובר</h2><p>${S.pain.level === 'serious' ? 'לא רצים עד שרופא מאשר.' : `חוזרים ב-${date(plan.painBack)} עם שבוע קל. אם עדיין כואב, פונים לרופא.`}</p><button class="btn alt" data-a="resume">הכאב עבר, חוזרים</button></section>`
-        : s ? workout(s, true) : `<section><h2>היום נחים</h2><p>ההתאוששות היא חלק מהתוכנית. הליכה קלה או מתיחות זה מספיק.</p></section>`}
+        : s ? workout(s, true) : `<section class="card"><h2>היום נחים</h2><p>ההתאוששות היא חלק מהתוכנית. הליכה קלה או מתיחות זה מספיק.</p></section>`}
       ${plan.cut < 1 && !over ? `<div class="note"><b>הורדנו עומס לשבוע הקרוב</b>עברו שבועיים בלי אימון, אז חוזרים בהדרגה.</div>` : plan.held && !over ? `<div class="note"><b>השבוע לא מעלים עומס</b>שבוע שלם התפספס. ממשיכים מאותה נקודה, בלי להשלים.</div>` : ''}
-      ${next && !over ? `<section><h3>הבא בתור</h3>${dayRow(next)}</section>` : ''}
-      ${over ? '' : realBox(real)}
-      ${over || plan.painPaused ? '' : '<button class="link" data-a="pain">כואב לי משהו</button>'}</main>`;
+      ${next && !over ? `<button class="day next" data-a="open" data-d="${next.date}"><span><b>הבא בתור, יום ${DAYS[E.parse(next.date).getDay()]}</b><small>${next.title}, ${next.main}</small></span>${I('next')}</button>` : ''}
+      ${over || (real && real.state === 'ok') ? '' : realBox(real)}
+      ${over || plan.painPaused ? '' : `<button class="link mid" data-a="pain">${I('heal', 20)}כואב לי משהו</button>`}</main>`;
   }
+  const PHASE = ss => !ss.length ? '' : ss.some(s => s.near) ? 'לקראת המבחן' : ss.some(s => s.deload) ? 'שבוע קל' : S.profile.level === 'zero' ? '' : { transition: 'מעבר', prep: 'הכנה', base: 'בסיס', build: 'בנייה', peak: 'שיא' }[ss[0].phase] || '';
   function dayRow(s) {
-    const t = now(), st = s.done ? '<em class="done">בוצע</em>' : s.date === t ? '<em>היום</em>' : s.missed ? `<em class="soft">פוספס</em>` : `<em class="soft num">${s.minutes ? s.minutes + " דק'" : ''}</em>`;
-    return `<button class="day ${s.date === t ? 'now' : ''} ${s.isTest ? 'test' : ''}" data-a="open" data-d="${s.date}"><span>${DAYS[E.parse(s.date).getDay()]}<br><span class="num">${date(s.date)}</span></span><span><b>${s.title}</b><small>${s.main}</small></span>${st}</button>`;
+    const t = now(), today = s.date === t, chip = s.done ? `<i class="chip mint" style="font-style:normal">${I('check', 14)}בוצע</i>` : s.missed ? '<i class="chip dim" style="font-style:normal">פוספס</i>' : today ? '<i class="chip green" style="font-style:normal">היום</i>' : s.isTest ? `<i class="chip sun" style="font-style:normal">${I('flag', 14)}${s.type === 'official' ? 'המבחן' : 'טסט'}</i>` : '';
+    return `<button class="day ${today ? 'now' : ''} ${s.isTest && !s.done && !s.missed ? 'test' : ''} ${s.missed && !s.done ? 'miss' : ''}" data-a="open" data-d="${s.date}"><span><span class="when num">${DAYS[E.parse(s.date).getDay()]} ${date(s.date)}${chip}</span><b>${s.title}</b><small>${s.main}${s.minutes ? `, ${s.minutes} דק'` : ''}</small></span>${I('next')}</button>`;
   }
   function planView() {
     if (S.needTest) return `${top('התוכנית')}<main class="wrap"><p>התוכנית תיבנה אחרי מבחן הפתיחה.</p><button class="btn" data-a="go" data-v="today">למבחן הפתיחה</button></main>`;
     const t = now(), wk = Math.floor(E.diff(S.profile.start, t) / 7) + 1, by = {}; plan.sessions.forEach(s => (by[s.week] = by[s.week] || []).push(s));
     const vol = {}; Object.keys(by).forEach(w => { vol[w] = E.weekVolume(by[w], S); }); const top1 = Math.max(1, ...Object.values(vol).map(v => v.km)), n1 = x => Math.round(x * 10) / 10;
-    const volBar = v => S.profile.level === 'zero' || !v.km ? '' : `<p class="small soft num">${Math.round(v.km)} ק"מ בשבוע, מהם ${n1(v.hard)} בעצימות</p><div class="vol" aria-hidden="true"><i style="width:${v.hard / top1 * 100}%"></i><i style="width:${(v.km - v.hard) / top1 * 100}%"></i></div>`;
-    const W = Object.keys(by).map(Number), block = w => `<div class="week"><h3><span>שבוע ${w}</span><span class="soft small">${by[w].some(s => s.near) ? 'מורידים עומס למבחן' : by[w].some(s => s.deload) ? 'שבוע קל' + (by[w].some(s => s.type === 'test') ? ' וטסט' : '') : S.profile.level === 'zero' ? '' : { transition: 'מעבר', prep: 'הכנה', base: 'בסיס', build: 'בנייה', peak: 'שיא' }[by[w][0].phase]}</span></h3>${volBar(vol[w])}${by[w].map(dayRow).join('')}</div>`;
+    const volBar = v => S.profile.level === 'zero' || !v.km ? '' : `<p class="num"><b>${Math.round(v.km)}</b> ק"מ בשבוע, מהם <b>${n1(v.hard)}</b> בעצימות</p><div class="vol" aria-hidden="true"><i style="width:${v.hard / top1 * 100}%"></i><i style="width:${(v.km - v.hard) / top1 * 100}%"></i></div><p class="key"><span>בעצימות</span><span>ריצה קלה</span></p>`;
+    const W = Object.keys(by).map(Number), block = w => `<details class="week" ${w === Math.max(1, wk) ? 'open' : ''}><summary><div class="row"><h2>שבוע ${w}</h2>${PHASE(by[w]) ? `<span class="chip sun">${PHASE(by[w])}${by[w].some(s => s.type === 'test') ? ' וטסט' : ''}</span>` : ''}${I('more')}</div>${volBar(vol[w])}</summary><div class="days">${by[w].map(dayRow).join('')}</div></details>`;
     const past = W.filter(w => w < wk), rest = W.filter(w => w >= wk);
-    return `${top('התוכנית')}<main class="wrap">${past.length ? `<details><summary>שבועות קודמים</summary>${past.map(block).join('')}</details>` : ''}${rest.map(block).join('')}<section><h3>תזכורות</h3>${window.top === window ? '<button class="btn alt" data-a="ics">הוספת כל האימונים ליומן</button><p class="small soft">כל אימון נכנס ליומן עם תזכורת שעה לפני.</p>' : '<p class="soft">פתחו אימון עתידי כדי להוסיף אותו ליומן Google.</p>'}</section></main>`;
+    return `${top('התוכנית', `${plan.weeks} שבועות, ${S.profile.dist} מטר`)}<main class="wrap" style="gap:12px">${past.length ? `<details><summary>שבועות קודמים</summary><div style="display:grid;gap:12px;padding-bottom:14px">${past.map(block).join('')}</div></details>` : ''}${rest.map(block).join('')}<section style="margin-top:14px"><h3>תזכורות</h3>${window.top === window ? '<button class="btn alt" data-a="ics">הוספת כל האימונים ליומן</button><p class="small soft">כל אימון נכנס ליומן עם תזכורת שעה לפני.</p>' : '<p class="soft">פתחו אימון עתידי כדי להוסיף אותו ליומן Google.</p>'}</section></main>`;
   }
   function chart(rows, goal) {
     const W = Math.min(innerWidth, 620) - 36, H = 230, l = 14, r = 14, all = [...rows.map(x => x.sec), goal], lo = Math.min(...all), hi = Math.max(...all), pad = Math.max(15, (hi - lo) * .25);
     const y = v => 34 + (v - lo + pad * .3) / (hi - lo + pad) * (H - 78), a = rows[0].date, span = Math.max(1, E.diff(a, rows.at(-1).date)), x = d => l + 20 + E.diff(a, d) / span * (W - l - r - 40);
     const every = Math.ceil(rows.length / Math.max(2, Math.floor(W / 75)));
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" direction="ltr" role="img" aria-label="זמן לאורך זמן, למעלה מהיר יותר"><line x1="0" x2="${W}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--ok)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W}" y="${y(goal) - 8}" text-anchor="end" style="fill:var(--ok)">${E.fmt(goal)} יעד</text>
-      <polyline points="${rows.map(q => `${x(q.date)},${y(q.sec)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3"/>${rows.map((q, i) => { const show = i === rows.length - 1 || (i % every === 0 && rows.length - 1 - i >= every); return `<circle cx="${x(q.date)}" cy="${y(q.sec)}" r="5" fill="var(--accent)"/>${show ? `<text x="${x(q.date)}" y="${y(q.sec) + 22}" text-anchor="middle">${E.fmt(q.sec)}</text><text x="${x(q.date)}" y="${H - 4}" text-anchor="middle" style="fill:var(--soft)">${date(q.date)}</text>` : ''}`; }).join('')}</svg>`;
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" direction="ltr" role="img" aria-label="זמן לאורך זמן, למעלה מהיר יותר"><line x1="0" x2="${W}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W}" y="${y(goal) - 8}" text-anchor="end" style="fill:var(--ink)">${E.fmt(goal)} יעד</text>
+      <polyline points="${rows.map(q => `${x(q.date)},${y(q.sec)}`).join(' ')}" fill="none" stroke="var(--easy)" stroke-width="3"/>${rows.map((q, i) => { const show = i === rows.length - 1 || (i % every === 0 && rows.length - 1 - i >= every); return `<circle cx="${x(q.date)}" cy="${y(q.sec)}" r="5" fill="var(--easy)"/>${show ? `<text x="${x(q.date)}" y="${y(q.sec) + 22}" text-anchor="middle">${E.fmt(q.sec)}</text><text x="${x(q.date)}" y="${H - 4}" text-anchor="middle" style="fill:var(--soft)">${date(q.date)}</text>` : ''}`; }).join('')}</svg>`;
   }
   function progress() {
     const p = S.profile, rows = S.results.map(r => ({ ...r, sec: E.convert(r.sec, r.dist, p.dist), conv: r.dist !== p.dist })), done = plan ? plan.sessions.filter(s => s.done).length : 0, due = plan ? plan.sessions.filter(s => s.date <= now() && (s.done || s.date < now()) && !s.paused).length : 0;
@@ -217,14 +220,14 @@
       ${E.current(S) ? `<section><h2>מאיפה התחלנו</h2><ul class="plain">${startNote()}</ul></section>` : p.level === 'zero' ? '' : '<div class="note"><b>יש שאלון חדש</b>ענו על כמה שאלות, והתוכנית תתחיל בדיוק ממה שאתם עושים היום.</div>'}
       <button class="btn" data-a="edit">שינוי תשובות, יעד או ימים</button><div class="note"><b>איפה הנתונים נשמרים</b>רק בטלפון הזה. מחיקת נתוני הדפדפן תמחק גם את התוכנית.</div><button class="link" data-a="reset">מחיקת הכול והתחלה מחדש</button></main>`;
   }
-  const ICON = { today: 'M5 21V4m0 0h13l-3 4 3 4H5', plan: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', progress: 'M4 19l5-6 4 3 7-9M15 7h5v5', learn: 'M14 4a1 1 0 1 0 .1 0M9 21l3-5-3-3 2-5 4 3h4M11 8L6 9l-1 3M12 16l4 1', profile: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-5 3-7 8-7s8 2 8 7' };
+  const ICON = { today: 'today', plan: 'plan', progress: 'progress', learn: 'learn', profile: 'profile' }, OFF = { today: 'today0', plan: 'plan0', profile: 'profile0' }; // מלא כשהמסך פתוח
   function render() {
     if (onb) return onboarding();
     if (!S.profile) return welcome();
     plan = S.needTest ? null : E.build(S, now());
     app.innerHTML = { today, plan: planView, progress, learn, profile }[view]();
     nav.hidden = false;
-    nav.innerHTML = `<div>${[['today', 'היום'], ['plan', 'תוכנית'], ['progress', 'התקדמות'], ['learn', 'טכניקה'], ['profile', 'פרופיל']].map(([v, n]) => `<button data-a="go" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[v]}"/></svg>${n}</button>`).join('')}</div>`;
+    nav.innerHTML = `<div>${[['today', 'היום'], ['plan', 'תוכנית'], ['progress', 'התקדמות'], ['learn', 'טכניקה'], ['profile', 'פרופיל']].map(([v, n]) => `<button data-a="go" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${I(v === view ? ICON[v] : OFF[v] || v)}${n}</button>`).join('')}</div>`;
   }
 
   /* ---------- חלונות ---------- */
@@ -282,9 +285,10 @@
   }
   function paint() {
     const c = timer.steps[timer.i], n = timer.steps[timer.i + 1], ready = c.watch && !timer.on && !timer.acc; player.className = c.kind === 'work' ? 'work' : '';
-    player.innerHTML = `<div class="bar2"><span class="num">שלב ${timer.i + 1} מתוך ${timer.steps.length}</span><button data-a="quit">יציאה</button></div>
-      <div class="mid">${c.move ? FIG(c.move) : ''}<h1 aria-live="polite">${c.label}</h1><div class="clock num">${E.fmt(c.watch ? Math.floor(spent()) : Math.ceil(c.sec - spent()))}</div>${c.pace || c.feel ? `<p>${[c.pace && pace(c.pace), c.feel].filter(Boolean).join('<br>')}</p>` : ''}${n ? `<p>אחר כך: ${n.label}</p>` : ''}</div>
-      <div class="go">${c.watch ? `<button class="btn ghost" data-a="prev">הקודם</button><button class="btn white" data-a="${ready ? 'pause' : 'stop'}">${ready ? 'זינוק' : 'סיום'}</button><button class="btn ghost" data-a="${ready ? 'quit' : 'pause'}">${ready ? 'ביטול' : timer.on ? 'השהיה' : 'המשך'}</button>` : `<button class="btn ghost" data-a="prev">הקודם</button><button class="btn white" data-a="pause">${timer.on ? 'השהיה' : 'המשך'}</button><button class="btn ghost" data-a="skip">הבא</button>`}</div>`;
+    const tag = c.watch ? (timer.test && c.pace ? 'טסט' : 'מבחן') : c.move ? 'תרגיל' : { work: c.pace || c.feel !== E.RULES.feel.easy ? 'קטע מהיר' : 'ריצה', rest: 'מנוחה', easy: 'ריצה קלה', drill: 'תרגיל' }[c.kind];
+    player.innerHTML = `<div class="bar2"><button class="round" data-a="quit" aria-label="יציאה מהאימון">${I('close')}</button><span class="chip num">${tag}, שלב ${timer.i + 1} מתוך ${timer.steps.length}</span></div>
+      <div class="mid">${c.move ? FIG(c.move) : ''}<h1 aria-live="polite">${c.label}</h1><div class="frame"><div class="clock num">${E.fmt(c.watch ? Math.floor(spent()) : Math.ceil(c.sec - spent()))}</div>${c.watch ? 'הזמן שלכם' : 'זמן שנותר'}</div>${c.pace ? `<div class="pace ${Array.isArray(c.pace) ? 'range' : ''}">${pace(c.pace)}</div>` : ''}${c.feel ? `<p class="feel">${I('air')}${c.feel}</p>` : ''}</div>
+      <div class="foot2">${n ? `<div class="then"><span>הבא: ${n.label}</span>${n.watch ? '' : `<span class="ltr num">${E.fmt(n.sec)}</span>`}</div>` : ''}<div class="go">${c.watch ? `<button class="btn white" data-a="${ready ? 'pause' : 'stop'}">${I(ready ? 'play' : 'stop', 26)}${ready ? 'זינוק' : 'סיום'}</button><button class="btn ghost" data-a="${ready ? 'quit' : 'pause'}">${ready ? 'ביטול' : timer.on ? 'עצירה' : 'המשך'}</button>` : `<button class="btn white" data-a="pause">${I(timer.on ? 'pause' : 'play', 26)}${timer.on ? 'עצירה' : 'המשך'}</button><button class="btn ghost" data-a="skip">${I('skip', 22)}דילוג</button>`}</div></div>`;
   }
   function stopTimer() { clearInterval(timer.id); timer = null; player.hidden = true; document.body.style.overflow = ''; if (lock) lock.release().catch(() => {}); lock = null; }
   function finish() { stopTimer(); beep(1200, 3); askFeel(); }
