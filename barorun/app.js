@@ -138,7 +138,7 @@
       if (!$('#health').checked) return fail('בלי האישור הזה אי אפשר להתחיל. אם משהו מהרשימה נכון, פנו קודם לרופא.');
       const was = o.edit ? JSON.stringify(S.profile.now) : null, now1 = o.have === 'zero' ? undefined : o.now, moved = o.edit && now1 && JSON.stringify(now1) !== was; // מצב התחלה חדש פותח תוכנית מחדש מהיום
       const keep = o.edit ? S : { log: {}, results: [], pain: null };
-      S = { runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now() } };
+      S = { ...(keep.cal ? { cal: keep.cal } : {}), runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now(), ...Object.fromEntries(['hour', 'remind'].filter(k => keep.profile && keep.profile[k]).map(k => [k, keep.profile[k]])) } };
       if (o.have === 'yes') { const l = E.latest(S); if (!l || l.sec !== o.rsec || l.dist !== o.rdist || l.date !== o.rdate) { S.results.push({ date: o.rdate, dist: o.rdist, sec: o.rsec, kind: 'start' }); S.results.sort((a, b) => a.date < b.date ? -1 : 1); } }
       if (o.have === 'no') S.needTest = true;
       onb = null; view = 'today'; save(); render(); scrollTo(0, 0); if (E.current(S) && (!o.edit || moved)) open(`<h2>מכאן מתחילים</h2>${S.needTest ? '' : realBox(E.realism(S, now()))}<ul class="plain">${startNote()}</ul><button class="btn" data-a="close">הבנתי</button>`); return;
@@ -175,8 +175,21 @@
   // פס אחד לכל חזרה מהירה באימון
   const fast = steps => steps.map((x, i) => x.kind === 'work' && !x.move && !x.watch ? i : -1).filter(i => i >= 0);
   const laps = (steps, at) => { const f = fast(steps); return f.length < 2 || f.length > 20 ? '' : `<div class="laps" aria-hidden="true">${f.map(i => `<i class="${at < 0 || i < at ? 'on' : i === at ? 'cur' : ''}"></i>`).join('')}</div>`; };
+  // זמן התאוששות עד האימון המהיר הבא
+  const HOUR = 36e5, hoursOf = type => E.RULES.recover[type] || 0, clock = () => S.profile.hour || '18:00';
+  const at = (d, h) => new Date(`${d}T${h || clock()}:00`).getTime();
+  const when = t => { const d = new Date(t); return `יום ${DAYS[d.getDay()]} ${date(E.iso(d))}${d.getHours() < 6 ? ' בבוקר' : ''}` + (d.getHours() < 6 ? '' : ` ב-<span class="ltr num">${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</span>`); };
+  function lastHard() {
+    const L = Object.keys(S.log).map(d => ({ t: S.log[d].at || at(d), h: hoursOf(S.log[d].type), title: S.log[d].snap ? S.log[d].snap.title : 'האימון' }));
+    S.results.forEach(r => { if (!S.log[r.date] || !hoursOf(S.log[r.date].type)) L.push({ t: at(r.date), h: hoursOf('test'), title: 'המבחן' }); });
+    return L.filter(x => x.h).map(x => ({ ...x, free: x.t + x.h * HOUR })).sort((a, b) => b.free - a.free)[0];
+  }
+  function tooSoon(s) {
+    const l = hoursOf(s.type) && !s.done ? lastHard() : null; if (!l || l.free <= Date.now()) return '';
+    return `<div class="note"><b>עוד מוקדם לאימון מהיר</b>אחרי ${l.title} צריך לפחות ${l.h} שעות. עדיף להתחיל מ${when(l.free)}, או לרוץ היום קל.</div>`;
+  }
   function workout(s, isToday) {
-    return `<section class="${isToday ? 'card' : ''}"><div class="top-row"><div>${isToday ? '<span class="eyebrow">האימון של היום</span>' : ''}<h2>${s.title}</h2></div>${s.minutes ? `<span class="chip">${s.minutes} דקות</span>` : ''}</div><p><b>${s.main}</b>${s.pace ? `<br>${s.isTest ? 'קצב יעד ' : 'קצב '}${pace(s.pace)}` : ''}</p><p class="soft">${s.why || ''}</p>${laps(s.steps, -1)}
+    return `<section class="${isToday ? 'card' : ''}"><div class="top-row"><div>${isToday ? '<span class="eyebrow">האימון של היום</span>' : ''}<h2>${s.title}</h2></div>${s.minutes ? `<span class="chip">${s.minutes} דקות</span>` : ''}</div><p><b>${s.main}</b>${s.pace ? `<br>${s.isTest ? 'קצב יעד ' : 'קצב '}${pace(s.pace)}` : ''}</p><p class="soft">${s.why || ''}</p>${hoursOf(s.type) && s.type !== 'official' ? `<p class="small"><b>התאוששות:</b> לפחות ${hoursOf(s.type)} שעות עד האימון המהיר הבא. ריצה קלה באמצע מותרת.</p>` : ''}${isToday && !s.paused ? tooSoon(s) : ''}${laps(s.steps, -1)}
       ${s.done ? `<div class="pill">${I('ok', 20)}<span>בוצע. ${{ easy: 'היה קל', ok: 'היה בול', hard: 'היה קשה' }[s.done.feel] || ''}${s.done.run && s.done.run.km ? `<br>${runLine(s.done.run)}` : ''}</span></div>` : isToday && !s.paused ? `<button class="btn" data-a="play">${I('play', 22)}${s.isTest ? 'מתחילים חימום וטסט' : 'מתחילים אימון'}</button><button class="link" data-a="${s.isTest ? 'enter' : 'done'}">${s.isTest ? 'כבר רצתי, הזנת תוצאה' : 'סיימתי בלי הטיימר'}</button>` : ''}
       ${s.steps.length ? `<details ${s.steps.length < 4 ? 'open' : ''}><summary>שלבי האימון</summary>${stepsList(s)}</details>` : ''}</section>`;
   }
@@ -212,7 +225,7 @@
     const board = (v, n) => { if (S.profile.level === 'zero' || !v.km) return ''; const h = Math.round(v.hard / v.km * 100); return `<div class="board"><dl class="tri"><div><dd class="num">${Math.round(v.km)}</dd><dt>ק"מ בשבוע</dt></div><div><dd class="sun num">${n1(v.hard)}</dd><dt>${v.test ? `בעצימות, עם ${v.test}` : 'בעצימות'}</dt></div><div><dd class="num">${n}</dd><dt>אימונים</dt></div></dl><div class="vol" aria-hidden="true"><i style="width:${h}%"></i><i style="width:${100 - h}%"></i></div><p class="key"><span>בעצימות (${h}%)</span><span>ריצה קלה (${100 - h}%)</span></p></div>`; };
     const W = Object.keys(by).map(Number), block = w => `<details class="week" ${w === Math.max(1, wk) ? 'open' : ''}><summary><div class="row"><h2>שבוע ${w}</h2>${PHASE(by[w]) ? `<span class="chip sun">${PHASE(by[w])}${by[w].some(s => s.type === 'test') ? ' וטסט' : ''}</span>` : ''}${I('more')}</div>${line(vol[w])}${board(vol[w], by[w].length)}</summary><div class="days">${by[w].map(dayRow).join('')}</div></details>`;
     const past = W.filter(w => w < wk), rest = W.filter(w => w >= wk);
-    return `${top('התוכנית', `${plan.weeks} שבועות, ${S.profile.dist} מטר`)}<main class="wrap" style="gap:0">${past.length ? `<details><summary>שבועות קודמים</summary><div>${past.map(block).join('')}</div></details>` : ''}${rest.map(block).join('')}<section style="margin-top:26px"><h3>תזכורות</h3>${window.top === window ? '<button class="btn alt" data-a="ics">הוספת כל האימונים ליומן</button><p class="small soft">כל אימון נכנס ליומן עם תזכורת שעה לפני.</p>' : '<p class="soft">פתחו אימון עתידי כדי להוסיף אותו ליומן Google.</p>'}</section></main>`;
+    return `${top('התוכנית', `${plan.weeks} שבועות, ${S.profile.dist} מטר`)}<main class="wrap" style="gap:0">${past.length ? `<details><summary>שבועות קודמים</summary><div>${past.map(block).join('')}</div></details>` : ''}${rest.map(block).join('')}${calBox()}</main>`;
   }
   function chart(rows, goal) {
     const W = Math.min(innerWidth, 620) - 36, H = 230, l = 14, r = 14, all = [...rows.map(x => x.sec), goal], lo = Math.min(...all), hi = Math.max(...all), pad = Math.max(15, (hi - lo) * .25);
@@ -299,20 +312,43 @@
     // מי שעדיין לא רץ ברצף: שומרים את האימון, אבל התוצאה לא קובעת קצבים
     S.results = S.results.filter(r => r.date !== day); S.results.push({ date: day, dist: d, sec: t, kind: over ? 'official' : 'test' });
     if (full) { S.profile.level = 'normal'; if (!over) S.profile.start = day; } // מתחילים תוכנית חדשה מתקופת הבסיס
-    if (s && s.isTest && !s.done) S.log[day] = { type: s.type, feel: null, carried: s.carried || null, snap: snap(s) };
-    if (S.needTest) { delete S.needTest; S.profile.start = day; const left = E.diff(day, S.profile.testDate); if (left > 0 && S.profile.days.includes(new Date().getDay())) S.log[day] = { type: 'test', feel: null, carried: null, snap: { type: 'test', title: 'מבחן פתיחה', main: `${d} מטר`, why: '', steps: [], minutes: Math.round(t / 60), isTest: true } }; }
+    if (s && s.isTest && !s.done) S.log[day] = { type: s.type, ...(day === now() ? { at: Date.now() } : {}), feel: null, carried: s.carried || null, snap: snap(s) };
+    if (S.needTest) { delete S.needTest; S.profile.start = day; const left = E.diff(day, S.profile.testDate); if (left > 0 && S.profile.days.includes(new Date().getDay())) S.log[day] = { type: 'test', at: Date.now(), feel: null, carried: null, snap: { type: 'test', title: 'מבחן פתיחה', main: `${d} מטר`, why: '', steps: [], minutes: Math.round(t / 60), isTest: true } }; }
     save(); view = 'today'; render(); const n = E.convert(t, d, S.profile.dist), df = before ? before - n : 0;
     open(`<h2>${E.fmt(t)}</h2><p>${zero ? 'נשמר. ממשיכים בריצה והליכה עד שרצים את המרחק ברצף.' : df > 1 ? `שיפור של ${T(df)} דקות. הקצבים בתוכנית עודכנו.` : before ? 'הקצבים בתוכנית עודכנו לפי התוצאה.' : 'התוכנית שלכם מוכנה.'}</p>${closeBtn}`);
   }
   function openDay(d) {
-    const s = plan.sessions.find(x => x.date === d); if (!s) return; const y = d.replace(/-/g, ''), fut = d > now() && !s.paused;
-    const cal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('barorun: ' + s.title)}&details=${encodeURIComponent(s.main)}&dates=${y}T180000/${y}T190000&ctz=Asia/Jerusalem`;
+    const s = plan.sessions.find(x => x.date === d); if (!s) return; const fut = d > now() && !s.paused;
+    const cal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('barorun: ' + s.title)}&details=${encodeURIComponent(calText(s))}&dates=${stampOf(d)}/${stampOf(d, Math.max(15, s.minutes || 60))}&ctz=Asia/Jerusalem`;
     open(`<p class="soft">יום ${DAYS[E.parse(d).getDay()]}, ${date(d)}</p>${workout(s, d === now())}${fut ? `<a class="link" href="${cal}" target="_blank" rel="noopener">הוספה ליומן Google</a>` : ''}${closeBtn}`);
   }
+  const REMIND = { 60: 'שעה לפני', 180: '3 שעות לפני', eve: 'ערב לפני' };
+  const upcoming = () => plan.sessions.filter(s => s.date >= now() && !s.done && !s.paused), sign = L => L.map(s => `${s.date} ${s.title} ${s.main}`).join('|');
+  // היומן שהוצא קודם כבר לא תואם לתוכנית
+  const calOld = () => { const c = S.cal; return !!c && (c.hour !== clock() || c.remind !== (S.profile.remind || '60') || sign(upcoming()) !== c.list.filter(x => x.date >= now() && !S.log[x.date]).map(x => x.sig).join('|')); };
+  function calBox() {
+    const r = S.profile.remind || '60';
+    return `<section style="margin-top:26px" id="cal"><h2>יומן ותזכורות</h2><p>האימונים נכנסים ליומן של הטלפון, והיומן שולח הודעה לפני כל אימון.</p>
+      <div class="two"><label>באיזו שעה מתאמנים?<input type="time" name="hour" value="${clock()}" required></label><label>מתי להזכיר?<select name="remind">${Object.keys(REMIND).map(k => `<option value="${k}" ${k === r ? 'selected' : ''}>${REMIND[k]}</option>`).join('')}</select></label></div>
+      ${calOld() ? '<div class="note"><b>היומן לא מעודכן</b>התוכנית או השעה השתנו מאז ההוספה האחרונה.</div>' : ''}
+      ${window.top === window ? `<button class="btn alt" data-a="ics">${S.cal ? 'עדכון היומן' : 'הוספת כל האימונים ליומן'}</button><p class="small soft">נפתח קובץ, ומאשרים הוספה ליומן. מתאים ליומן של אייפון, Google ו-Outlook.</p>` : '<p class="soft">כאן בתצוגה המקדימה אפשר להוסיף כל אימון בנפרד: פותחים אימון עתידי ולוחצים על הוספה ליומן Google.</p>'}</section>`;
+  }
+  const calText = s => [s.main, s.pace ? `קצב: ${Array.isArray(s.pace) ? s.pace.map(E.fmt).join('–') : E.fmt(s.pace)} לק"מ` : '', hoursOf(s.type) && s.type !== 'official' ? `התאוששות: לפחות ${hoursOf(s.type)} שעות עד האימון המהיר הבא` : ''].filter(Boolean).join('\n');
+  const stampOf = (d, min = 0) => { const x = new Date(at(d) + min * 6e4), p = n => String(n).padStart(2, '0'); return `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`; };
+  // שורה ביומן מוגבלת ל-75 בתים, ועברית תופסת שני בתים לאות
+  const fold = l => { const enc = new TextEncoder(), out = []; let c = '', n = 0; for (const ch of l) { const b = enc.encode(ch).length; if (n + b > 73) { out.push(c); c = ' '; n = 1; } c += ch; n += b; } return [...out, c].join('\r\n'); };
+  function icsText(list, gone, seq) {
+    const esc = t => t.replace(/\\/g, '\\\\').replace(/[,;]/g, m => '\\' + m).replace(/\n/g, '\\n'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+    const r = S.profile.remind || '60', before = d => r === 'eve' ? Math.max(1, Math.round((at(d) - at(E.add(d, -1), '20:00')) / 6e4)) : +r, L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//barorun//HE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:barorun'];
+    // אותו מזהה לכל תאריך, כדי שהוספה חוזרת תעדכן את האימון ולא תכפיל אותו
+    list.forEach(s => L.push('BEGIN:VEVENT', `UID:${s.date}@barorun`, `SEQUENCE:${seq}`, `DTSTAMP:${stamp}`, `DTSTART:${stampOf(s.date)}`, `DTEND:${stampOf(s.date, Math.max(15, s.minutes || 60))}`, `SUMMARY:${esc(`barorun: ${s.title}`)}`, `DESCRIPTION:${esc(calText(s))}`, 'BEGIN:VALARM', `TRIGGER:-PT${before(s.date)}M`, 'ACTION:DISPLAY', `DESCRIPTION:${esc(`${s.title}: ${s.main}`)}`, 'END:VALARM', 'END:VEVENT'));
+    gone.forEach(d => L.push('BEGIN:VEVENT', `UID:${d}@barorun`, `SEQUENCE:${seq}`, `DTSTAMP:${stamp}`, `DTSTART:${stampOf(d)}`, `DTEND:${stampOf(d, 15)}`, 'SUMMARY:barorun: בוטל', 'STATUS:CANCELLED', 'END:VEVENT'));
+    return [...L, 'END:VCALENDAR', ''].map(l => l && fold(l)).join('\r\n');
+  }
   function ics() {
-    const t = now(), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//barorun//HE'], stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
-    plan.sessions.filter(s => s.date >= t && !s.done && !s.paused).forEach(s => { const y = s.date.replace(/-/g, ''); L.push('BEGIN:VEVENT', `UID:${y}@barorun`, `DTSTAMP:${stamp}`, `DTSTART:${y}T180000`, `DTEND:${y}T190000`, `SUMMARY:barorun: ${s.title}`, `DESCRIPTION:${s.main.replace(/,/g, '\\,')}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:barorun', 'END:VALARM', 'END:VEVENT'); });
-    L.push('END:VCALENDAR'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'text/calendar' })); a.download = 'barorun.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const list = upcoming(), old = S.cal, seq = Math.floor(Date.now() / 1000) - 1.7e9, gone = old ? old.list.map(x => x.date).filter(d => d >= now() && !S.log[d] && !list.some(s => s.date === d)) : [];
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([icsText(list, gone, seq)], { type: 'text/calendar;charset=utf-8' })); a.download = 'barorun.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    S.cal = { seq, hour: clock(), remind: S.profile.remind || '60', list: list.map(s => ({ date: s.date, sig: `${s.date} ${s.title} ${s.main}` })) }; save(); render();
   }
 
   /* ---------- טיימר ---------- */
@@ -386,7 +422,7 @@
     softgoal(b) { const p = S.profile; p.dream = Math.min(p.dream || p.goal, p.goal); p.goal = +b.dataset.g; save(); if (sheet.open) sheet.close(); render(); scrollTo(0, 0); },
     dream() { const p = S.profile; p.goal = p.dream; delete p.dream; save(); render(); scrollTo(0, 0); },
     count() { open(`<h2>איך היה האימון?</h2>${feelBtns}`); }, enter() { askResult(); }, ics,
-    feel(b) { const d = lastRun ? lastRun.date : now(), s = plan.sessions.find(x => x.date === d); if (s && !s.done) S.log[d] = { type: s.type, feel: b.dataset.f, carried: s.carried || null, snap: snap(s), ...(lastRun ? { run: { sec: lastRun.sec, km: lastRun.km, ...(lastRun.free || !lastRun.hit ? {} : { hit: lastRun.hit }) } } : {}) }; lastRun = null; save(); render(); open(`<h2>נשמר</h2><p>${{ ok: 'ממשיכים לפי התוכנית.', easy: 'האימונים הבאים יהיו קצת יותר עמוסים.', hard: 'הורדנו מעט עומס מהאימונים הבאים.' }[b.dataset.f]}</p>${closeBtn}`); },
+    feel(b) { const d = lastRun ? lastRun.date : now(), s = plan.sessions.find(x => x.date === d); if (s && !s.done) S.log[d] = { type: s.type, at: Date.now(), feel: b.dataset.f, carried: s.carried || null, snap: snap(s), ...(lastRun ? { run: { sec: lastRun.sec, km: lastRun.km, ...(lastRun.free || !lastRun.hit ? {} : { hit: lastRun.hit }) } } : {}) }; lastRun = null; save(); render(); open(`<h2>נשמר</h2><p>${{ ok: 'ממשיכים לפי התוכנית.', easy: 'האימונים הבאים יהיו קצת יותר עמוסים.', hard: 'הורדנו מעט עומס מהאימונים הבאים.' }[b.dataset.f]}</p>${closeBtn}`); },
     pain() { open(`<h2>מה מרגישים?</h2><div class="note"><b>כאב בחזה, עילפון, או קוצר נשימה שלא עובר במנוחה?</b>עוצרים מיד ומתקשרים ל-101.</div><button class="btn alt" data-a="hurt" data-l="light">שריר תפוס או כאב קל</button><button class="btn alt" data-a="hurt" data-l="serious">כאב חד, בעצם, מחמיר או צליעה</button><button class="link" data-a="close">ביטול</button>`); },
     hurt(b) { S.pain = { date: now(), level: b.dataset.l }; save(); view = 'today'; render(); open(b.dataset.l === 'light' ? `<h2>שלושה ימים בלי ריצה</h2><p>אחר כך שבוע קל, בלי אינטרוולים. אם הכאב נשאר או מחמיר, פונים לרופא.</p>${closeBtn}` : `<h2>עוצרים את התוכנית</h2><p>כאב כזה צריך בדיקה של רופא לפני שממשיכים לרוץ. התוכנית תחכה לכם.</p>${closeBtn}`); },
     resume() { S.pain = { ...S.pain, level: 'serious', resumed: now() }; save(); render(); },
@@ -408,6 +444,7 @@
   document.addEventListener('input', () => { sum6(); sum5(); });
   document.addEventListener('change', e => {
     const n = e.target.name, x = e.target.value;
+    if ((n === 'hour' && /^\d\d:\d\d$/.test(x)) || n === 'remind') { S.profile[n] = x; save(); const y = scrollY; render(); scrollTo(0, y); return; }
     if (n === 'runs') { $('#q-vol').hidden = x === '0'; $('#q-easy').hidden = +x < 2; }
     if (n === 'fast') $('#q-fast').hidden = x === '0';
     if (n === 'kind') { $('#q-reps').hidden = x !== 'reps'; $('#q-mins').hidden = x === 'reps'; }

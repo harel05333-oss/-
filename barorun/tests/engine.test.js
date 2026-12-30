@@ -205,3 +205,11 @@ test('intensity: build above base, load weeks never drop, light weeks and taper 
   }
   assert.ok(n > 2000);
 });
+
+test('recovery: enough hours between fast sessions on any training days', () => {
+  for (let mask = 1; mask < 128; mask++) { const days = [0, 1, 2, 3, 4, 5, 6].filter(d => mask >> d & 1); if (days.length < 2 || days.length > 5) continue;
+    for (const weak of ['finish', 'legs', 'air']) for (const len of [42, 70, 112]) for (const hills of [true, false]) for (const sd of [0, 3]) {
+      const start = E.add(T, sd), hard = E.build(mk({ now: { ...NOW, runs: 4, weak }, days, hills, start, testDate: E.add(start, len) }, 850), start).sessions.filter(s => E.RULES.recover[s.type]);
+      hard.forEach((s, i) => { if (i) assert.ok(E.diff(hard[i - 1].date, s.date) * 24 >= E.RULES.recover[hard[i - 1].type], `${days} ${weak} ${len} ${hard[i - 1].type}>${s.type} ${s.date}`); });
+    } }
+});

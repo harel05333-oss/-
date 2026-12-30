@@ -87,9 +87,9 @@ legend, .lab { font-weight: 700; font-size: 18px; line-height: 1.33; padding: 0;
 .opts input:checked + span { border-color: var(--green); background: var(--green); color: #fff } .opts input:checked + span small { color: #fff }
 .opts input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px }
 .time { display: flex; gap: 8px; align-items: end; direction: ltr; justify-content: flex-end } .time label { display: grid; gap: 4px; font-size: 14px; text-align: center } .time i { font: 700 40px/54px var(--num) }
-input[type=number], input[type=date] { font: inherit; font-size: 18px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; min-height: 52px; padding: 8px 12px; width: 100% }
+input[type=number], input[type=date], input[type=time], select { font: inherit; font-size: 18px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; min-height: 52px; padding: 8px 12px; width: 100% }
 input[type=number] { font: 700 24px/1.17 var(--num); appearance: textfield; -moz-appearance: textfield } input::-webkit-inner-spin-button { appearance: none; margin: 0 }
-input[type=number]:focus, input[type=date]:focus { border-color: var(--easy); outline: 0; box-shadow: 0 0 0 1px var(--easy) }
+input[type=number]:focus, input[type=date]:focus, input[type=time]:focus, select:focus { border-color: var(--easy); outline: 0; box-shadow: 0 0 0 1px var(--easy) }
 .unit { position: relative; display: block } .unit > span { position: absolute; inset-inline-end: 16px; top: 0; line-height: 54px; font-size: 14px; font-weight: 600; color: var(--soft); pointer-events: none }
 .time input { width: 96px !important; text-align: center; font-size: 28px !important }
 .check { display: flex; gap: 12px; align-items: flex-start } .check input { width: 26px; height: 26px; flex: none; accent-color: var(--green) }

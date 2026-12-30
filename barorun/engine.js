@@ -17,6 +17,7 @@
     coolMin: { 20: 3, 30: 4, 45: 6 },
     deloadEvery: { slow: 3, normal: 4 },       // כל כמה שבועות מורידים עומס
     testEvery: { slow: 6, normal: 4 },         // כל כמה שבועות עושים טסט
+    recover: { tempo: 36, hills: 36, fartlek: 36, progress: 36, intervals: 48, short: 72, test: 72, official: 72 }, // מינימום שעות עד האימון המהיר הבא
     taper: { far: 0.65, near: 0.4 },           // הורדת עומס לפני המבחן: בין שבוע לשבועיים
     taperLoad: { far: 0.75, near: 0.55 },
     // בלוק של חודש: 3 שבועות עולים בהדרגה, ובשבוע הקל חוזרים לנקודת ההתחלה של הבלוק. הבלוק הבא ממשיך מאיפה שעצרנו: 2-4-6-0 ואז 8-10-12-6
@@ -281,6 +282,8 @@
     const startDow = parse(p.start).getDay(), rel = d => (d - startDow + 7) % 7;
     // השבוע של התוכנית מתחיל ביום ההתחלה, לא ביום ראשון
     const order = days.sort((a, b) => rel(a) - rel(b)), slots = zero ? zeroLayout(order) : layout(order), testIdx = zero ? slots.indexOf('cont') : slots.indexOf('q1');
+    // כמה שעות יש מאימון איכות אחד עד הבא אחריו, כשמתאמנים באותה שעה
+    const hoursAfter = i => { for (let k = 1; k <= order.length; k++) if (/^q[12]$/.test(slots[(i + k) % order.length])) return ((rel(order[(i + k) % order.length]) - rel(order[i]) + 7) % 7 || 7) * 24; return 168; };
     const thisWeek = Math.floor(diff(p.start, today) / 7) + 1, weekOf = d => Math.floor(diff(p.start, d) / 7) + 1, light = n => zero ? n % cyc === 0 : P.light.includes(n);
     // טסט: בשבוע הראשון אחרי שבוע קל, כשרעננים. אף פעם לא בתוך שבוע קל ולא קרוב למבחן
     const testWeeks = []; if (!zero) for (let n = 2; n <= pre + P.build; n++) if (light(n - 1) && n - (testWeeks.at(-1) || 1) >= RULES.testEvery[k] && totalDays - n * 7 >= 14) testWeeks.push(n);
@@ -308,7 +311,8 @@
       if (!pre && type === 'tempo' && phase === 'build' && w < (P.light[0] || cyc)) type = p.hills ? 'hills' : 'fartlek'; // אין זמן לבסיס: העליות והפארטלק נכנסים לתחילת הבנייה
       if (cur && type === 'tempo' && cur.weak === 'finish' && phase === 'build' && (w - pre) % 2) type = 'short'; // חסר סיום מהיר: טמפו ומהירות קצרה לסירוגין
       if (cur && type === 'tempo' && cur.weak === 'legs' && phase === 'build' && p.hills && (w - pre) % 2) type = 'hills'; // חסר כוח ברגליים: ממשיכים עליות גם בבנייה
-      if (slot === 'q2easy') type = 'easy';
+      if (type === 'short' && hoursAfter(idx) < RULES.recover.short) type = 'tempo';
+      if (slot === 'q2easy' || (testWeek && slot === 'q2' && idx > testIdx && hoursAfter(testIdx) < RULES.recover.test)) type = 'easy';
       if (cur && slot === 'q2' && (cur.other === 'lots' || (firstBlock && !cur.fast))) type = 'easy'; // אימון איכות אחד בלבד
       if (cur && slot === 'easy' && firstBlock && cur.runs <= 2) type = 'strength'; // לא מוסיפים בבת אחת הרבה ימי ריצה
       if (zero) type = slot === 'strength' ? 'strength' : 'zero';
