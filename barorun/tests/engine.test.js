@@ -99,16 +99,20 @@ test('beginner path: easy only, spaced runs, two up one light, test when ready',
   assert.equal(E.build(good, E.add(T, 7)).sessions.find(s => s.week === 2).zeroStage, 1);
 });
 
-test('intervals raise one thing at a time: reps, then shorter rest', () => {
-  const iv = minutes => E.build(mk({ minutes, testDate: E.add(T, 126) }), T).sessions.filter(s => s.type === 'intervals' && s.phase === 'build');
-  const a = iv(45), up = a.filter(s => !s.deload).map(s => [s.reps, s.rest]);
-  assert.deepEqual(up.slice(0, 6), [[8, 2], [9, 2], [10, 2], [8, 2], [8, 1.5], [8, 1]].slice(0, up.length));
-  a.filter(s => s.deload).forEach(s => assert.deepEqual([s.reps, s.rest], [6, 2]));
-  assert.equal(a.map(s => s.reps).slice(0, 5).join(), '8,9,10,6,8');
-  const b = iv(30).filter(s => !s.deload).map(s => [s.reps, s.rest]);
-  assert.equal(b[0][0], b[2][0]); assert.deepEqual(b.slice(0, 3).map(x => x[1]), [2, 1.5, 1]);
+test('intervals: one more rep each load week, across blocks, light week drops four', () => {
+  const st = mk({ minutes: 45, testDate: E.add(T, 126) }, 720), iv = E.build(st, T).sessions.filter(s => s.type === 'intervals' && s.phase === 'build');
+  assert.equal(iv.map(s => s.reps).slice(0, 5).join(), '8,9,10,6,11'); assert.ok(iv.slice(0, 4).every(s => s.rest === 2));
+  for (const minutes of [20, 30, 45]) for (const sec of [660, 810, 1000]) { const up = E.build(mk({ minutes, testDate: E.add(T, 126) }, sec), T).sessions.filter(s => s.type === 'intervals' && s.phase === 'build' && !s.deload);
+    up.forEach((s, i) => { if (!i) return; const p = up[i - 1], a = s.reps - p.reps, b = p.rest - s.rest; assert.ok((a === 1 && b === 0) || (a === 0 && b === 0.5) || (a === 0 && b === 0), `${minutes}/${sec} ${p.main} > ${s.main}`); }); }
 });
-
+test('weekly hard km: example week and share limit', () => {
+  const st = mk({}, 720), z = E.zones(st), e = (z.easy[0] + z.easy[1]) / 2, run = km => ({ kind: 'easy', sec: km * e }), reps = Array.from({ length: 10 }, () => ({ kind: 'work', pace: z.race, sec: z.race * 0.4 }));
+  const v = E.weekVolume([{ steps: [run(8)] }, { steps: [run(2), ...reps, run(2)] }, { steps: [run(12)] }], st);
+  assert.ok(Math.abs(v.km - 28) < 1e-6 && Math.abs(v.hard - 4) < 1e-6);
+  for (const days of [[0, 2, 4], [0, 2, 4, 5], [0, 1, 3, 5, 6]]) for (const minutes of [30, 45]) { const s2 = mk({ days, minutes, testDate: E.add(T, 112) }, 810), by = {};
+    E.build(s2, T).sessions.forEach(s => (by[s.week] = by[s.week] || []).push(s));
+    Object.values(by).filter(w => !w.some(s => s.isTest)).forEach(w => { const x = E.weekVolume(w, s2); assert.ok(x.hard / x.km < 0.33, `${days}/${minutes} w${w[0].week} ${(x.hard / x.km).toFixed(2)}`); }); }
+});
 test('monthly block: three weeks up, light week back to where the block started', () => {
   const L = E.build(mk({ minutes: 45, testDate: E.add(T, 126) }), T).sessions.filter(s => s.type === 'long' && s.week <= 8), km = L.map(s => s.km), d = km.slice(1).map((x, i) => x - km[i]);
   assert.deepEqual([d[0], d[1], d[2]], [1, 1, -3]); assert.equal(km[4], km[2] + 1); assert.equal(km[3], km[0] - 1);
