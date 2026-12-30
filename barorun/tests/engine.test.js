@@ -213,3 +213,11 @@ test('recovery: enough hours between fast sessions on any training days', () => 
       hard.forEach((s, i) => { if (i) assert.ok(E.diff(hard[i - 1].date, s.date) * 24 >= E.RULES.recover[hard[i - 1].type], `${days} ${weak} ${len} ${hard[i - 1].type}>${s.type} ${s.date}`); });
     } }
 });
+
+test('interval pacing: slow end first, fading reps are called out', () => {
+  const s = E.build(mk({ now: NOW, testDate: E.add(T, 70) }, 850), T).sessions.find(x => x.type === 'intervals'), w = s.steps.filter(x => x.kind === 'work').map(x => x.pace);
+  assert.ok(Math.abs(w[0] - s.pace[1]) < 1e-9 && Math.abs(w.at(-1) - s.pace[0]) < 1e-9); w.forEach((x, i) => { if (i) assert.ok(x <= w[i - 1]); });
+  const k = (...a) => E.pacing(a, [220, 230]).kind;
+  assert.deepEqual([k(220, 230, 240), k(230, 225, 220), k(225, 226, 224), k(205, 206, 207), k(250, 251, 250), k(222, 240, 224)], ['fade', 'negative', 'even', 'hot', 'slow', 'uneven']);
+  assert.equal(E.pacing([220, 230], [220, 230]), null);
+});

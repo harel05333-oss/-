@@ -138,7 +138,7 @@
       if (!$('#health').checked) return fail('בלי האישור הזה אי אפשר להתחיל. אם משהו מהרשימה נכון, פנו קודם לרופא.');
       const was = o.edit ? JSON.stringify(S.profile.now) : null, now1 = o.have === 'zero' ? undefined : o.now, moved = o.edit && now1 && JSON.stringify(now1) !== was; // מצב התחלה חדש פותח תוכנית מחדש מהיום
       const keep = o.edit ? S : { log: {}, results: [], pain: null };
-      S = { ...(keep.cal ? { cal: keep.cal } : {}), runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now(), ...Object.fromEntries(['hour', 'remind'].filter(k => keep.profile && keep.profile[k]).map(k => [k, keep.profile[k]])) } };
+      S = { ...(keep.cal ? { cal: keep.cal } : {}), ...(keep.chat ? { chat: keep.chat } : {}), runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now(), ...Object.fromEntries(['hour', 'remind'].filter(k => keep.profile && keep.profile[k]).map(k => [k, keep.profile[k]])) } };
       if (o.have === 'yes') { const l = E.latest(S); if (!l || l.sec !== o.rsec || l.dist !== o.rdist || l.date !== o.rdate) { S.results.push({ date: o.rdate, dist: o.rdist, sec: o.rsec, kind: 'start' }); S.results.sort((a, b) => a.date < b.date ? -1 : 1); } }
       if (o.have === 'no') S.needTest = true;
       onb = null; view = 'today'; save(); render(); scrollTo(0, 0); if (E.current(S) && (!o.edit || moved)) open(`<h2>מכאן מתחילים</h2>${S.needTest ? '' : realBox(E.realism(S, now()))}<ul class="plain">${startNote()}</ul><button class="btn" data-a="close">הבנתי</button>`); return;
@@ -208,6 +208,7 @@
         : S.pain && plan.painPaused ? `<section><h2>מנוחה עד שהכאב עובר</h2><p>${S.pain.level === 'serious' ? 'לא רצים עד שרופא מאשר.' : `חוזרים ב-${date(plan.painBack)} עם שבוע קל. אם עדיין כואב, פונים לרופא.`}</p><button class="btn alt" data-a="resume">הכאב עבר, חוזרים</button></section>`
         : s ? workout(s, true) : `<section class="card"><h2>היום נחים</h2><p>ההתאוששות היא חלק מהתוכנית. הליכה קלה או מתיחות זה מספיק.</p></section>`}
       ${plan.cut < 1 && !over ? `<div class="note"><b>הורדנו עומס לשבוע הקרוב</b>עברו שבועיים בלי אימון, אז חוזרים בהדרגה.</div>` : plan.held && !over ? `<div class="note"><b>השבוע לא מעלים עומס</b>שבוע שלם התפספס. ממשיכים מאותה נקודה, בלי להשלים.</div>` : ''}
+      <button class="askbar" data-a="go" data-v="chat">${CHAT_ICON}<span>שאלו את המאמן</span></button>
       ${next && !over ? `<button class="day next" data-a="open" data-d="${next.date}"><span><small class="when">הבא בתור, יום ${DAYS[E.parse(next.date).getDay()]}</small><b>${next.title}</b><small>${next.main}</small></span>${I('next')}</button>` : ''}
       ${over || (real && real.state === 'ok') ? '' : realBox(real)}
       ${over || plan.painPaused ? '' : `<button class="link mid" data-a="pain">${I('heal', 20)}כואב לי משהו</button>`}</main>`;
@@ -273,7 +274,8 @@
     if (onb) return onboarding();
     if (!S.profile) return welcome();
     plan = S.needTest ? null : E.build(S, now());
-    app.innerHTML = { today, plan: planView, progress, learn, profile }[view]();
+    app.innerHTML = { today, plan: planView, progress, learn, profile, chat: chatView }[view]() + (view === 'chat' ? '' : `<button class="fab" data-a="go" data-v="chat" aria-label="שאלו את המאמן">${CHAT_ICON}</button>`);
+    if (view === 'chat') chatEnd();
     nav.hidden = false;
     nav.innerHTML = `<div>${[['today', 'היום'], ['plan', 'תוכנית'], 0, ['progress', 'התקדמות'], ['profile', 'פרופיל']].map(x => x || ['']).map(([v, n]) => !v ? `<button class="run" data-a="run"><i>${I('learn', 30)}</i>ריצה</button>` : `<button data-a="go" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${I(v === view ? ICON[v] : OFF[v] || v)}${n}</button>`).join('')}</div>`;
   }
@@ -287,9 +289,10 @@
   function runSummary(r) {
     const s = plan && plan.sessions.find(x => x.date === r.date), can = s && !s.done && !s.isTest && !s.paused, a = r.hit && { hit: r.hit, pace: r.work, target: r.want };
     const say = !a ? '' : a.hit <= 0.97 ? 'הקטעים המהירים היו מהירים מהיעד. אם זה לא היה קשה מדי, נעלה קצת את הקצב.' : a.hit >= 1.04 ? 'הקטעים המהירים היו לאט מהיעד. אם זה לא היה קל, נוריד קצת את הקצב.' : 'הקטעים המהירים היו בול בקצב.';
+    const pc = r.reps && E.pacing(r.reps, r.range);
     const slow = !a && !r.free && r.km > 1 && r.easy && r.sec / r.km < r.easy * 0.97 ? 'רצתם מהר מדי לריצה קלה. בפעם הבאה מאטים, כדי להגיע רעננים לאימון הבא.' : '';
     open(`<h2>${r.title}</h2>${r.km ? `<dl class="stats"><div><dt>ק"מ</dt><dd>${T2(r.km)}</dd></div><div><dt>זמן</dt><dd>${T(r.sec)}</dd></div><div><dt>לק"מ</dt><dd>${T(r.sec / r.km)}</dd></div></dl>` : `<p>${T(r.sec)} דקות. המרחק לא נמדד.</p>`}
-      ${a ? `<ul class="steps"><li><span>קצב הקטעים המהירים</span><b>${T(a.pace)}</b></li><li><span>היעד</span><b>${T(a.target)}</b></li></ul>` : ''}${say || slow ? `<p>${say || slow}</p>` : ''}
+      ${a ? `<ul class="steps"><li><span>קצב הקטעים המהירים</span><b>${T(a.pace)}</b></li><li><span>היעד</span><b>${T(a.target)}</b></li></ul>` : ''}${pc ? `<p class="small">לפי ה-GPS, בערך: <span class="ltr num">${r.reps.map(E.fmt).join(' · ')}</span></p><p>${esc(coachPace(pc))}</p>` : say || slow ? `<p>${say || slow}</p>` : ''}${pc ? `<button class="link" data-a="ask" data-q="איך היו האינטרוולים שלי?">לשאול את המאמן על האימון</button>` : ''}
       ${!can ? closeBtn : r.free ? `<p>לספור את זה בתור האימון של היום, ${s.title}?</p><button class="btn" data-a="count">כן, לסמן כבוצע</button><button class="btn alt" data-a="close">לא, זו ריצה נוספת</button>` : feelBtns}`);
   }
   function runSheet() {
@@ -331,7 +334,7 @@
     return `<section style="margin-top:26px" id="cal"><h2>יומן ותזכורות</h2><p>האימונים נכנסים ליומן של הטלפון, והיומן שולח הודעה לפני כל אימון.</p>
       <div class="two"><label>באיזו שעה מתאמנים?<input type="time" name="hour" value="${clock()}" required></label><label>מתי להזכיר?<select name="remind">${Object.keys(REMIND).map(k => `<option value="${k}" ${k === r ? 'selected' : ''}>${REMIND[k]}</option>`).join('')}</select></label></div>
       ${calOld() ? '<div class="note"><b>היומן לא מעודכן</b>התוכנית או השעה השתנו מאז ההוספה האחרונה.</div>' : ''}
-      ${window.top === window ? `<button class="btn alt" data-a="ics">${S.cal ? 'עדכון היומן' : 'הוספת כל האימונים ליומן'}</button><p class="small soft">נפתח קובץ, ומאשרים הוספה ליומן. מתאים ליומן של אייפון, Google ו-Outlook.</p>` : '<p class="soft">כאן בתצוגה המקדימה אפשר להוסיף כל אימון בנפרד: פותחים אימון עתידי ולוחצים על הוספה ליומן Google.</p>'}</section>`;
+      ${window.top === window || DL ? `<button class="btn alt" data-a="ics">${S.cal ? 'עדכון היומן' : 'הוספת כל האימונים ליומן'}</button><p class="small soft">נפתח קובץ, ומאשרים הוספה ליומן. מתאים ליומן של אייפון, Google ו-Outlook.</p>` : '<p class="soft">כאן בתצוגה המקדימה אפשר להוסיף כל אימון בנפרד: פותחים אימון עתידי ולוחצים על הוספה ליומן Google.</p>'}</section>`;
   }
   const calText = s => [s.main, s.pace ? `קצב: ${Array.isArray(s.pace) ? s.pace.map(E.fmt).join('–') : E.fmt(s.pace)} לק"מ` : '', hoursOf(s.type) && s.type !== 'official' ? `התאוששות: לפחות ${hoursOf(s.type)} שעות עד האימון המהיר הבא` : ''].filter(Boolean).join('\n');
   const stampOf = (d, min = 0) => { const x = new Date(at(d) + min * 6e4), p = n => String(n).padStart(2, '0'); return `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`; };
@@ -347,8 +350,93 @@
   }
   function ics() {
     const list = upcoming(), old = S.cal, seq = Math.floor(Date.now() / 1000) - 1.7e9, gone = old ? old.list.map(x => x.date).filter(d => d >= now() && !S.log[d] && !list.some(s => s.date === d)) : [];
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([icsText(list, gone, seq)], { type: 'text/calendar;charset=utf-8' })); a.download = 'barorun.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    S.cal = { seq, hour: clock(), remind: S.profile.remind || '60', list: list.map(s => ({ date: s.date, sig: `${s.date} ${s.title} ${s.main}` })) }; save(); render();
+    const mark = () => { S.cal = { seq, hour: clock(), remind: S.profile.remind || '60', list: list.map(s => ({ date: s.date, sig: `${s.date} ${s.title} ${s.main}` })) }; save(); render(); }, text = icsText(list, gone, seq);
+    if (DL) { DL.save({ filename: 'barorun.ics', data: new Blob([text], { type: 'text/calendar' }) }).then(mark, () => open(`<h2>הקובץ לא נשמר</h2><p>אפשר לנסות שוב, או להוסיף אימון בודד ליומן Google מתוך האימון.</p>${closeBtn}`)); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' })); a.download = 'barorun.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    mark();
+  }
+
+  /* ---------- מאמן בצ'אט ---------- */
+  const CHAT_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg>';
+  const esc = t => String(t).replace(/[&<>"']/g, m => `&#${m.charCodeAt(0)};`);
+  let DL = null, AI, busy = null, partial = '';
+  const use = n => window.claude && window.claude.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  use('downloads').then(x => { DL = x; if (x && view === 'plan' && !onb && !timer && !sheet.open && S.profile) render(); }); use('sample').then(x => { AI = x; });
+  function coachPace(r) {
+    const f = E.fmt, up = `בפעם הבאה מתחילים ב-${f(r.hi)} לק"מ, הצד האיטי של הטווח. אם מרגישים טוב, יורדים ל-${f(r.mid)} באמצע, ול-${f(r.lo)} רק בחזרות האחרונות.`;
+    return { fade: `פתחתם מהר מדי. התחלתם בערך ב-${f(r.first)} וסיימתם ב-${f(r.last)}, כי העייפות הצטברה מוקדם. ${up}`,
+      tired: `הקצב ירד לאורך האימון, מ-${f(r.first)} ל-${f(r.last)}. אם זה קורה שוב, מורידים חזרה או שתיים ומאריכים קצת את המנוחה. ${up}`,
+      hot: `רצתם מהר מהטווח, בממוצע ${f(r.avg)}. זה עולה בהתאוששות של האימון הבא. ${up}`,
+      slow: `רצתם לאט מהטווח, בממוצע ${f(r.avg)}. אם נתתם מאמץ מלא, סמנו "קשה מדי" והקצב יתעדכן. ${up}`,
+      negative: `חלוקה מצוינת. התחלתם ב-${f(r.first)} וסיימתם מהר יותר, ב-${f(r.last)}. ככה בדיוק צריך לרוץ גם את המבחן.`,
+      uneven: `הקצב קפץ בין החזרות. עדיף שינוי קטן והדרגתי. ${up}`,
+      even: `חלוקה יפה, הקצב נשאר יציב סביב ${f(r.avg)}. ${up}` }[r.kind];
+  }
+  const lastIv = () => [...(S.runs || [])].reverse().find(r => r.reps && r.reps.length > 2);
+  const ivNear = () => plan ? plan.sessions.filter(s => s.type === 'intervals').sort((a, b) => Math.abs(E.diff(now(), a.date)) - Math.abs(E.diff(now(), b.date)))[0] : null;
+  const TM = '(\\d{1,2})[:.](\\d{2})';
+  // זמנים שנכתבו בהודעה, כמו 3:40 או 3.40. טווח ("3:40 עד 3:50") הוא היעד ולא חזרה
+  function readReps(q) {
+    let range = null; const val = (m, s) => +m * 60 + +s, rest = q.replace(new RegExp(`${TM}\\s*(?:עד|-|–)\\s*${TM}`), (_, a, b, c, d) => { const x = [val(a, b), val(c, d)].sort((p, r) => p - r); range = x; return ' '; });
+    let v = [...rest.matchAll(new RegExp(TM, 'g'))].filter(m => +m[2] < 60).map(m => val(m[1], m[2])); if (v.length < 3) return null;
+    const s = ivNear(), z = E.zones(S); if (!range) range = s && Array.isArray(s.pace) ? s.pace : z ? [z.race - 5, z.race + 5] : null; if (!range) return null;
+    const mid = (range[0] + range[1]) / 2, d = s ? s.dist : 400, near = x => Math.abs(Math.log(v.reduce((a, b) => a + b, 0) / v.length / x)); // זמן לחזרה או קצב לק"מ
+    if (near(mid * d / 1000) < near(mid)) v = v.map(x => x * 1000 / d);
+    return E.pacing(v, range);
+  }
+  const DANGER = /חזה|עילפון|התעלפ|מתעלפ|קוצר נשימה/, STOP = new Set(['איך', 'מה', 'למה', 'את', 'של', 'לי', 'אני', 'זה', 'כמה', 'על', 'לא', 'יש', 'אם', 'גם', 'או', 'עם', 'שלי', 'היו', 'היה']);
+  const words = t => t.replace(/[^א-ת0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !STOP.has(w)).map(w => w.replace(/^[הולבמש](?=..)/, '').slice(0, 4));
+  // תשובות בלי AI: ניתוח חזרות, האימון הקרוב והשאלות הנפוצות
+  function local(q) {
+    const r = readReps(q); if (r) return coachPace(r);
+    const l = lastIv(); if (/אינטרוול|חזרות/.test(q) && /איך|היו|הלך/.test(q) && l) return coachPace(E.pacing(l.reps, l.range));
+    if (/כואב|כאב|פציע|צליע/.test(q)) return 'שריר תפוס זה רגיל. כאב חד, כאב בעצם, כאב שמחמיר או צליעה: עוצרים ופונים לרופא. במסך היום יש כפתור "כואב לי משהו", והוא עוצר את התוכנית.';
+    const next = plan && plan.sessions.find(s => s.date >= now() && !s.done && !s.paused);
+    if (next && /הבא|היום|מחר/.test(q)) return `${next.date === now() ? 'היום' : `יום ${DAYS[E.parse(next.date).getDay()]}, ${date(next.date)}`}: ${next.title}. ${next.main}. ${next.why || ''}`;
+    const w = words(q), best = D.FAQ.map(f => { const a = words(f[0]), b = words(f[1]); return { f, n: w.reduce((s, x) => s + (a.includes(x) ? 2 : b.includes(x) ? 1 : 0), 0) }; }).sort((a, b) => b.n - a.n)[0];
+    return best && best.n > 1 ? best.f[1] : 'על זה אני עוד לא יודע לענות. אפשר לכתוב לי את הזמנים של החזרות, למשל 3:40, 3:50, 4:00, או לשאול על האימון הבא, על מנוחה ועל קצב.';
+  }
+  function brief() {
+    const p = S.profile, l = E.latest(S), z = E.zones(S), f = x => Array.isArray(x) ? x.map(E.fmt).join('-') : E.fmt(x), wk = Math.floor(E.diff(p.start, now()) / 7) + 1, li = lastIv(), pc = li && E.pacing(li.reps, li.range);
+    const row = s => `${s.date} (שבוע ${s.week}) ${s.title}: ${s.main}${s.pace ? `, קצב ${f(s.pace)} לק"מ` : ''}${s.done ? `, בוצע${s.done.feel ? `, הרגשה: ${{ easy: 'קל מדי', ok: 'בול', hard: 'קשה מדי' }[s.done.feel]}` : ''}` : s.missed ? ', פוספס' : ''}`;
+    return `אתם מאמן ריצה באפליקציה barorun, שמכינה למבחן בר-אור בריצה. ענו בעברית פשוטה, ברבים, קצר: עד 5 משפטים. בלי Markdown, בלי כוכביות ובלי אימוג'י.
+כללי האימון, חובה לפעול לפיהם:
+- אינטרוולים: מתחילים בצד האיטי של טווח הקצב. כשמרגישים טוב מורידים למרכז הטווח, ורק בחזרות האחרונות לצד המהיר. מי שפתח מהר והאט בהמשך: להסביר שפתח מהר מדי, ולתת קצב התחלה, אמצע וסיום במספרים.
+- עובדים לפי מאמץ וקצב, לא לפי דופק. רוב הריצות קלות, בקצב שאפשר לדבר בו.
+- אימון שפוספס לא משלימים. שבוע שלם שפוספס: לא מעלים עומס.
+- מינימום עד האימון המהיר הבא: 36 שעות אחרי טמפו, פארטלק או עליות, 48 אחרי אינטרוולים, 72 אחרי מהירות קצרה או טסט.
+- מעלים דבר אחד בכל פעם. שבוע קל כל 3 או 4 שבועות. טסט רק בשבוע שאחרי שבוע קל. לפני המבחן שבוע עד שבועיים של הורדת עומס.
+- מתחילים רצים רק קל ורצוף.
+- כאב חד, בעצם, מחמיר או צליעה: עוצרים ופונים לרופא. כאב בחזה, עילפון או קוצר נשימה שלא עובר: להתקשר ל-101. לא מאבחנים.
+- השיפור אישי. לא מבטיחים תוצאה. אין לכם יכולת לשנות את התוכנית, רק להסביר ולהציע. אם חסר מידע, שואלים שאלה אחת. לא ממציאים נתונים.
+הנתונים של הרץ:
+היום ${now()}, שבוע ${wk}. מבחן ${p.dist} מטר בתאריך ${p.testDate}. יעד: ${p.level === 'zero' ? 'לרוץ ברצף' : E.fmt(p.goal)}. ${l ? `תוצאה אחרונה: ${l.dist} מטר ב-${E.fmt(l.sec)}, ${l.date}.` : 'אין תוצאה.'}
+${z ? `קצבים לק"מ: קל ${f(z.easy)}, טמפו ${f(z.tempo)}, אינטרוולים 400 ${f(z.race)}, מהיר ${f(z.fast)}.` : ''}${S.pain && plan && plan.painPaused ? ' דווח כאב והתוכנית עצורה.' : ''}
+${li ? `אינטרוולים אחרונים (${li.date}), קצב לכל חזרה לפי GPS: ${li.reps.map(E.fmt).join(', ')}. הטווח היה ${f(li.range)}.${pc ? ` ניתוח: ${coachPace(pc)}` : ''}` : ''}
+אימונים מהשבוע שעבר ועד שבועיים קדימה:
+${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row).join('\n') : 'עוד אין תוכנית, צריך מבחן פתיחה.'}`;
+  }
+  const bubble = (m, i) => `<div class="msg ${m.me ? 'me' : ''}" ${i}>${esc(m.t)}</div>`;
+  function chatView() {
+    const L = S.chat || [], tips = ['איך לחלק את הקצב באינטרוולים?', ...(lastIv() ? ['איך היו האינטרוולים שלי?'] : []), 'מה האימון הבא שלי?', 'כמה לנוח בין אימונים מהירים?'];
+    return `${top('המאמן')}<main class="wrap chat"><div class="msgs" aria-live="polite">${bubble({ t: 'אפשר לשאול אותי על האימונים, על הקצב ועל המנוחה. אחרי אינטרוולים כתבו לי את הזמן של כל חזרה, ואגיד איך חילקתם את הכוחות.' }, '')}${L.map(m => bubble(m, '')).join('')}${busy ? bubble({ t: partial || 'חושב...' }, 'id="typing"') : ''}</div>
+      ${busy ? '' : `<div class="tips">${tips.map(t => `<button data-a="ask" data-q="${t}">${t}</button>`).join('')}</div>`}${L.length && !busy ? '<button class="link" data-a="forget">מחיקת השיחה</button>' : ''}</main>
+      <form id="chatform"><div><label class="sr" for="say">הודעה למאמן</label><textarea id="say" rows="1" maxlength="600" placeholder="כתבו למאמן"></textarea>${busy ? '<button type="button" class="btn alt" data-a="halt">עצירה</button>' : '<button class="btn">שליחה</button>'}</div></form>`;
+  }
+  function chatEnd() { scrollTo(0, document.documentElement.scrollHeight); }
+  async function say(q) {
+    if (busy) return; const put = (t, me) => { S.chat = [...(S.chat || []), { t, me }].slice(-30); save(); };
+    put(q, 1);
+    if (DANGER.test(q)) { put('כאב בחזה, עילפון או קוצר נשימה שלא עובר במנוחה: עוצרים מיד ומתקשרים ל-101. לא ממשיכים להתאמן עד שרופא מאשר.'); return render(); }
+    if (!AI) { put(local(q)); return render(); }
+    const job = busy = new AbortController(); partial = ''; render(); let out;
+    try {
+      const H = S.chat.slice(-9); while (H.length && !H[0].me) H.shift();
+      const msgs = []; H.forEach(m => { const role = m.me ? 'user' : 'assistant', l = msgs.at(-1); if (l && l.role === role) l.content += '\n' + m.t; else msgs.push({ role, content: m.t }); });
+      msgs[0].content = `${brief()}\n\nההודעה של הרץ:\n${msgs[0].content}`;
+      out = (await AI(msgs, { cache: false, signal: job.signal, onText: x => { partial = x.text; const el = $('#typing'); if (el) { el.textContent = partial; chatEnd(); } } })).text.trim();
+    } catch (e) { out = job.signal.aborted ? partial : e && e.code === 'rate_limited' ? 'יש הרבה שאלות כרגע. נסו שוב בעוד כמה דקות.' : local(q); }
+    busy = null; partial = ''; if (!S.profile) return; if (out) put(out); if (view === 'chat' && !timer && !onb) render();
   }
 
   /* ---------- טיימר ---------- */
@@ -383,16 +471,16 @@
     if (!s) return;
     const steps = s.steps.slice(); if (s.isTest) steps.push({ kind: 'work', label: `${p.dist} מטר, צאו`, watch: true, pace: S.needTest || p.level === 'zero' ? null : p.goal / p.dist * 1000 });
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
-    wake(); timer = { steps, i: 0, t0: Date.now(), acc: 0, on: true, beep: 0, test: s.isTest, free: !!free, title: s.title, type: s.type, day: now(), km: [], secs: [], easy: Array.isArray(s.pace) ? s.pace[0] : null };
+    wake(); timer = { steps, i: 0, t0: Date.now(), acc: 0, on: true, beep: 0, test: s.isTest, free: !!free, title: s.title, type: s.type, day: now(), km: [], secs: [], easy: ['easy', 'long'].includes(s.type) && Array.isArray(s.pace) ? s.pace[0] : null, range: s.type === 'intervals' ? s.pace : null };
     if (s.type !== 'strength') gpsOn(); player.hidden = false; document.body.style.overflow = 'hidden'; paint(); timer.id = setInterval(tick, 200);
   }
   // סיכום הריצה מהטיימר. נשמרים רק סכומים, לא המסלול
   function record() {
     const c = timer.steps[timer.i]; if (c) timer.secs[timer.i] = (timer.secs[timer.i] || 0) + (c.watch ? spent() : Math.min(spent(), c.sec));
     const sec = Math.round(timer.secs.reduce((a, x) => a + (x || 0), 0)), g = timer.gps, km = g && g.km >= 0.1 ? Math.round(g.km * 1000) / 1000 : null, a = km ? E.analyse(timer.steps, timer.km, timer.secs) : null;
-    return { date: timer.day, title: timer.title, sec, km, free: timer.free, easy: timer.easy, ...(a ? { hit: Math.round(a.hit * 1000) / 1000, work: a.pace, want: a.target } : {}) };
+    return { date: timer.day, title: timer.title, sec, km, free: timer.free, easy: timer.easy, ...(km && timer.range ? { reps: timer.steps.map((x, i) => x.kind === 'work' && x.sec >= 40 && timer.secs[i] >= x.sec * 0.9 && timer.km[i] > 0.1 ? Math.round(timer.secs[i] / timer.km[i]) : 0).filter(x => x > 120 && x < 900), range: timer.range } : {}), ...(a ? { hit: Math.round(a.hit * 1000) / 1000, work: a.pace, want: a.target } : {}) };
   }
-  function keepRun(r) { if (r.sec < 60) return; S.runs = [...(S.runs || []), { date: r.date, title: r.title, sec: r.sec, km: r.km }].slice(-200); save(); }
+  function keepRun(r) { if (r.sec < 60) return; S.runs = [...(S.runs || []), { date: r.date, title: r.title, sec: r.sec, km: r.km, ...(r.reps && r.reps.length ? { reps: r.reps, range: r.range } : {}) }].slice(-200); save(); }
   const spent = () => timer.acc + (timer.on ? (Date.now() - timer.t0) / 1000 : 0);
   function goTo(i, carry) { const was = timer.steps[timer.i]; timer.secs[timer.i] = (timer.secs[timer.i] || 0) + (was.watch ? spent() : Math.min(spent(), was.sec)); timer.i = Math.max(0, i); timer.acc = carry || 0; timer.t0 = Date.now(); timer.beep = 0; if (timer.i >= timer.steps.length) return finish(); paint(); }
   function tick() {
@@ -423,6 +511,7 @@
     dream() { const p = S.profile; p.goal = p.dream; delete p.dream; save(); render(); scrollTo(0, 0); },
     count() { open(`<h2>איך היה האימון?</h2>${feelBtns}`); }, enter() { askResult(); }, ics,
     feel(b) { const d = lastRun ? lastRun.date : now(), s = plan.sessions.find(x => x.date === d); if (s && !s.done) S.log[d] = { type: s.type, at: Date.now(), feel: b.dataset.f, carried: s.carried || null, snap: snap(s), ...(lastRun ? { run: { sec: lastRun.sec, km: lastRun.km, ...(lastRun.free || !lastRun.hit ? {} : { hit: lastRun.hit }) } } : {}) }; lastRun = null; save(); render(); open(`<h2>נשמר</h2><p>${{ ok: 'ממשיכים לפי התוכנית.', easy: 'האימונים הבאים יהיו קצת יותר עמוסים.', hard: 'הורדנו מעט עומס מהאימונים הבאים.' }[b.dataset.f]}</p>${closeBtn}`); },
+    ask(b) { if (sheet.open) sheet.close(); view = 'chat'; render(); say(b.dataset.q); }, forget() { S.chat = []; save(); render(); }, halt() { if (busy) busy.abort(); },
     pain() { open(`<h2>מה מרגישים?</h2><div class="note"><b>כאב בחזה, עילפון, או קוצר נשימה שלא עובר במנוחה?</b>עוצרים מיד ומתקשרים ל-101.</div><button class="btn alt" data-a="hurt" data-l="light">שריר תפוס או כאב קל</button><button class="btn alt" data-a="hurt" data-l="serious">כאב חד, בעצם, מחמיר או צליעה</button><button class="link" data-a="close">ביטול</button>`); },
     hurt(b) { S.pain = { date: now(), level: b.dataset.l }; save(); view = 'today'; render(); open(b.dataset.l === 'light' ? `<h2>שלושה ימים בלי ריצה</h2><p>אחר כך שבוע קל, בלי אינטרוולים. אם הכאב נשאר או מחמיר, פונים לרופא.</p>${closeBtn}` : `<h2>עוצרים את התוכנית</h2><p>כאב כזה צריך בדיקה של רופא לפני שממשיכים לרוץ. התוכנית תחכה לכם.</p>${closeBtn}`); },
     resume() { S.pain = { ...S.pain, level: 'serious', resumed: now() }; save(); render(); },
@@ -440,7 +529,7 @@
     save() { if (timer.test) { const r = record(); stopTimer(); keepRun(r); sheet.close(); render(); } else finish(); }, drop() { stopTimer(); sheet.close(); }
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b); });
-  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'onb') onbSubmit(e.target); if (e.target.id === 'goalform') saveGoal(e.target); if (e.target.id === 'resform') { saveResult(e.target); } });
+  document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'onb') onbSubmit(e.target); if (e.target.id === 'chatform') { const i = $('#say'), q = i.value.trim(); if (q) say(q); } if (e.target.id === 'goalform') saveGoal(e.target); if (e.target.id === 'resform') { saveResult(e.target); } });
   document.addEventListener('input', () => { sum6(); sum5(); });
   document.addEventListener('change', e => {
     const n = e.target.name, x = e.target.value;

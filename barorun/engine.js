@@ -17,6 +17,7 @@
     coolMin: { 20: 3, 30: 4, 45: 6 },
     deloadEvery: { slow: 3, normal: 4 },       // כל כמה שבועות מורידים עומס
     testEvery: { slow: 6, normal: 4 },         // כל כמה שבועות עושים טסט
+    paceRange: 5,                              // טווח הקצב באינטרוולים: 5 שניות לק"מ לכל צד. מתחילים בצד האיטי ומסיימים במהיר
     recover: { tempo: 36, hills: 36, fartlek: 36, progress: 36, intervals: 48, short: 72, test: 72, official: 72 }, // מינימום שעות עד האימון המהיר הבא
     taper: { far: 0.65, near: 0.4 },           // הורדת עומס לפני המבחן: בין שבוע לשבועיים
     taperLoad: { far: 0.75, near: 0.55 },
@@ -143,6 +144,18 @@
     return { ...z, reps: [200, 300, 400, 600, 800, 1000].map(d => ({ dist: d, pace: repPace(z, d), sec: repPace(z, d) * d / 1000 })), times: [1000, 1500, 2000, 3000, 5000, 10000].map(d => ({ dist: d, sec: convert(sec, dist, d) })) };
   }
   // כמה מהר רצו בפועל את הקטעים המהירים מול היעד. קטן מ-1 זה מהר יותר. ב-GPS סומכים רק על מספיק מרחק
+  // שליש ראשון בצד האיטי של הטווח, שליש אמצעי במרכז, שליש אחרון בצד המהיר
+  function build3(steps, n, d) {
+    let i = 0; const k = Math.floor(n / 3);
+    return steps.map(x => { if (x.kind !== 'work') return x; const p = x.pace + (i < k ? RULES.paceRange : i >= n - k ? -RULES.paceRange : 0); i++; return { ...x, pace: p, sec: p * d / 1000 }; });
+  }
+  // איך חולקו החזרות. paces: שניות לק"מ לכל חזרה, range: [מהיר, איטי]
+  function pacing(paces, range) {
+    const n = paces.length; if (n < 3 || !range) return null;
+    const avg = a => a.reduce((x, y) => x + y, 0) / a.length, k = Math.max(1, Math.floor(n / 3)), [lo, hi] = range, first = avg(paces.slice(0, k)), last = avg(paces.slice(-k)), all = avg(paces);
+    const kind = last - first >= 6 ? (first <= hi ? 'fade' : 'tired') : all < lo - 4 ? 'hot' : all > hi + 5 ? 'slow' : last - first <= -4 ? 'negative' : Math.max(...paces) - Math.min(...paces) >= 15 ? 'uneven' : 'even';
+    return { kind, first, last, avg: all, lo, mid: (lo + hi) / 2, hi };
+  }
   function analyse(steps, km, secs) {
     let d = 0, t = 0, want = 0;
     steps.forEach((x, i) => { if (x.kind !== 'work' || x.move || typeof x.pace !== 'number' || x.watch || (secs[i] || 0) < 40) return; d += km[i] || 0; t += secs[i]; want += secs[i] / x.pace; });
@@ -183,7 +196,7 @@
       if (o.taper) { const km = n * d / 1000; d = Math.min(d, 300); n = km / (d / 1000) * (o.near ? RULES.taper.near : RULES.taper.far); rest = Math.max(rest, RULES.repRest[d]); } // לפני המבחן: קצר, מהיר ומעט
       const v = o.taper ? z.fast : repPace(z, d);
       n = Math.max(3, Math.round(n * clamp(o.mult || 1, 0.6, 1.1)));
-      s = { title: 'אינטרוולים', why: 'כל החזרות באותו קצב, גם האחרונה. בלי מסלול מדוד רצים לפי הטיימר.', main: `${n} × ${d} מטר, מנוחה ${minText(rest)}`, pace: v, reps: n, rest, dist: d, steps: [...warm(st, z), ...reps(n, v * d / 60000, rest, `${d} מטר,`, v, 'race'), cool()] };
+      s = { title: 'אינטרוולים', why: 'מתחילים בצד האיטי של הטווח. אם מרגישים טוב, מתקרבים לצד המהיר בחזרות האחרונות.', main: `${n} × ${d} מטר, מנוחה ${minText(rest)}`, pace: [v - RULES.paceRange, v + RULES.paceRange], reps: n, rest, dist: d, steps: [...warm(st, z), ...build3(reps(n, v * d / 60000, rest, `${d} מטר,`, v, 'race'), n, d), cool()] };
     } else if (type === 'fartlek') {
       // קצר ועצים: מתאים למבחן של 2000 ו-3000 יותר מפארטלק ארוך
       const x = repLen(o, z.race, 18), min = [0.5, 0.75, 1][x], easy = [1, 1.5, 1.5][x], room = (main + easy) / (min + easy), n = o.want ? clamp(Math.round(o.want * z.race / 60 / min), 4, Math.min(16, Math.floor(room * 1.15))) : clamp(Math.round(room * load), 4, 14);
@@ -413,5 +426,5 @@
     sessions.sort((a, b) => a.date < b.date ? -1 : 1);
     return { sessions, weeks: W, cut, held: held.includes(thisWeek - 1), periods: P, missed: missed.length, feedback: fb, painBack: back, painPaused: paused(today) };
   }
-  root.BR_ENGINE = { RULES, current, careful, equal, iso, parse, add, diff, convert, fmt, latest, t3k, realism, weekVolume, volume, personalRate, periods, ready, layout, zones, paces, analyse, weeksTo, feedback, build, make, QUALITY };
+  root.BR_ENGINE = { RULES, current, careful, equal, iso, parse, add, diff, convert, fmt, latest, t3k, realism, weekVolume, volume, personalRate, periods, ready, layout, zones, paces, analyse, pacing, weeksTo, feedback, build, make, QUALITY };
 })(typeof window === 'undefined' ? module.exports : window);

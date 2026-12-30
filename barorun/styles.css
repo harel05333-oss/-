@@ -149,3 +149,14 @@ dialog > div { display: grid; gap: 16px } dialog .link { justify-self: center }
 .oval div { color: #fff } .laps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px } .laps i { height: 7px; border-radius: 2px; background: #27302b } .laps .on { background: var(--easy) } .laps .cur { background: var(--sun) } #player:not(.work) .laps i { background: rgba(14, 17, 15, .4) } #player:not(.work) .laps .on { background: #fff }
 .strip { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 8px; background: var(--panel); color: #b8c4bc; font-size: 14px; font-weight: 600 } .strip b { font-size: 22px; color: var(--sun) }
 .sub .two .lab { font-size: 15px } .opts input + span { font-size: 15px } .calc td { letter-spacing: -.2px } .logo > span { display: grid }
+
+/* מאמן בצ'אט */
+.fab { position: fixed; inset-inline-end: max(16px, calc(50% - 294px)); bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 4; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--black); color: #fff; box-shadow: 0 0 0 1px #38423b }
+.askbar { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--low); color: var(--soft); font: inherit; font-weight: 600; text-align: start }
+.chat { padding-bottom: 190px } .msgs { display: grid; gap: 10px }
+.msg { justify-self: start; max-width: 86%; padding: 12px 14px; border-radius: 12px 4px 12px 12px; background: var(--low); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere }
+.msg.me { justify-self: end; border-radius: 4px 12px 12px 12px; background: var(--green); border-color: var(--green); color: #fff }
+.tips { display: flex; flex-wrap: wrap; gap: 8px } .tips button { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink) }
+#chatform { position: fixed; inset: auto 0 calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 4; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px 30px }
+#chatform div { display: flex; gap: 10px; max-width: 588px; margin: 0 auto } #chatform textarea { flex: 1; min-width: 0; font: inherit; font-size: 17px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; resize: none; min-height: 50px } #chatform .btn { width: auto; margin: 0; padding-inline: 18px; flex: none }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
