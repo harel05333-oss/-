@@ -1,0 +1,8 @@
+{
+  "appId": "com.teamharel.barorun",
+  "appName": "barorun",
+  "webDir": "www",
+  "backgroundColor": "#0e110f",
+  "ios": { "contentInset": "never", "preferredContentMode": "mobile" },
+  "plugins": { "LocalNotifications": { "presentationOptions": ["banner", "list", "sound"] } }
+}

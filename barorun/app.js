@@ -1,6 +1,7 @@
 (function () {
   const E = window.BR_ENGINE, D = window.BR_DATA, FIG = window.BR_FIG, I = window.BR_ICON, KEY = 'barorun_v1';
   const $ = s => document.querySelector(s), app = $('#app'), nav = $('#nav'), sheet = $('#sheet'), player = $('#player');
+  const N = window.BR_NATIVE || null; // קיים רק באפליקציית האייפון
   const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'], now = () => E.iso(new Date());
   const T = s => `<span class="ltr num">${E.fmt(s)}</span>`;
   const date = s => { const d = E.parse(s); return `${d.getDate()}.${d.getMonth() + 1}`; };
@@ -9,7 +10,7 @@
   let view = 'today', S = load(), onb = null, plan = null, timer = null;
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* מצב פרטי: ממשיכים בלי שמירה */ } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); if (N) N.save(JSON.stringify(S)); } catch (e) { /* מצב פרטי: ממשיכים בלי שמירה */ } }
 
   /* ---------- מסלול ---------- */
   function oval(frac) {
@@ -138,7 +139,7 @@
       if (!$('#health').checked) return fail('בלי האישור הזה אי אפשר להתחיל. אם משהו מהרשימה נכון, פנו קודם לרופא.');
       const was = o.edit ? JSON.stringify(S.profile.now) : null, now1 = o.have === 'zero' ? undefined : o.now, moved = o.edit && now1 && JSON.stringify(now1) !== was; // מצב התחלה חדש פותח תוכנית מחדש מהיום
       const keep = o.edit ? S : { log: {}, results: [], pain: null };
-      S = { ...(keep.cal ? { cal: keep.cal } : {}), ...(keep.chat ? { chat: keep.chat } : {}), ...(keep.custom ? { custom: keep.custom } : {}), ...(keep.sched ? { sched: keep.sched } : {}), runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now(), ...Object.fromEntries(['hour', 'remind'].filter(k => keep.profile && keep.profile[k]).map(k => [k, keep.profile[k]])) } };
+      S = { ...(keep.cal ? { cal: keep.cal } : {}), ...(keep.chat ? { chat: keep.chat } : {}), ...(keep.custom ? { custom: keep.custom } : {}), ...(keep.sched ? { sched: keep.sched } : {}), runs: keep.runs || [], log: keep.log, pain: keep.pain, results: keep.results.slice(), profile: { dist: o.dist, sex: o.sex, cat: o.cat, goal: o.goal, testDate: o.testDate, days, minutes: +v('minutes') || 30, hills: v('hills') === 'yes', level: o.have === 'zero' ? 'zero' : 'normal', now: now1, start: o.edit && !moved && S.profile.testDate >= now() ? S.profile.start : now(), ...Object.fromEntries(['hour', 'remind', 'notify'].filter(k => keep.profile && keep.profile[k]).map(k => [k, keep.profile[k]])) } };
       if (o.have === 'yes') { const l = E.latest(S); if (!l || l.sec !== o.rsec || l.dist !== o.rdist || l.date !== o.rdate) { S.results.push({ date: o.rdate, dist: o.rdist, sec: o.rsec, kind: 'start' }); S.results.sort((a, b) => a.date < b.date ? -1 : 1); } }
       if (o.have === 'no') S.needTest = true;
       onb = null; view = 'today'; save(); render(); scrollTo(0, 0); if (E.current(S) && (!o.edit || moved)) open(`<h2>מכאן מתחילים</h2>${S.needTest ? '' : realBox(E.realism(S, now()))}<ul class="plain">${startNote()}</ul><button class="btn" data-a="close">הבנתי</button>`); return;
@@ -277,7 +278,7 @@
     plan = S.needTest ? null : E.build(S, now());
     schedule();
     app.innerHTML = { build: buildView, mine: mineView, today, plan: planView, progress, learn, profile, chat: chatView }[view]() + (['chat', 'build'].includes(view) ? '' : `<button class="fab" data-a="go" data-v="chat" aria-label="שאלו את המאמן">${CHAT_ICON}</button>`);
-    if (view === 'chat') chatEnd();
+    if (view === 'chat') chatEnd(); remind();
     nav.hidden = false;
     nav.innerHTML = `<div>${[['today', 'היום'], ['plan', 'תוכנית'], 0, ['progress', 'התקדמות'], ['profile', 'פרופיל']].map(x => x || ['']).map(([v, n]) => !v ? `<button class="run" data-a="run"><i>${I('learn', 30)}</i>ריצה</button>` : `<button data-a="go" data-v="${v}" ${v === view ? 'aria-current="page"' : ''}>${I(v === view ? ICON[v] : OFF[v] || v)}${n}</button>`).join('')}</div>`;
   }
@@ -301,7 +302,7 @@
     const p = S.profile, s = S.needTest ? null : plan.sessions.find(x => x.date === now()), hurt = plan && plan.painPaused;
     if (hurt) return open(`<h2>עכשיו נחים</h2><p>דיווחתם על כאב, אז לא רצים כרגע. כשהכאב עובר, לוחצים על "הכאב עבר" במסך היום.</p>${closeBtn}`);
     open(`<h2>יוצאים לרוץ</h2>${S.needTest ? `<section class="card"><h3>מבחן פתיחה</h3><p>חימום ואז ${p.dist} מטר על זמן.</p><button class="btn" data-a="play">${I('play', 22)}מתחילים</button></section>` : s && !s.done ? workout(s, true) : `<p>${s ? 'האימון של היום כבר בוצע.' : 'היום יום מנוחה בתוכנית. אם בכל זאת יוצאים, רצים קל וקצר.'}</p>`}
-      <button class="btn alt" data-a="free">${I('learn', 22)}ריצה חופשית</button>${hurt ? '' : (S.custom || []).slice(0, 3).map(w => `<button class="btn alt" data-a="playown" data-id="${w.id}">${w.name}</button>`).join('')}<button class="link" data-a="mine">האימונים שלי</button><p class="small soft">הטלפון מודד מרחק וקצב ב-GPS. משאירים את המסך פתוח בזמן הריצה.</p>${closeBtn}`);
+      <button class="btn alt" data-a="free">${I('learn', 22)}ריצה חופשית</button>${hurt ? '' : (S.custom || []).slice(0, 3).map(w => `<button class="btn alt" data-a="playown" data-id="${w.id}">${w.name}</button>`).join('')}<button class="link" data-a="mine">האימונים שלי</button><p class="small soft">הטלפון מודד מרחק וקצב ב-GPS. ${N ? 'אפשר לנעול את המסך, והמדידה תמשיך.' : 'משאירים את המסך פתוח בזמן הריצה.'}</p>${closeBtn}`);
   }
   function askGoal() { const p = S.profile; open(`<h2>יעד ל-${p.dist} מטר</h2><form id="goalform" novalidate>${timeIn('ng', p.goal)}<p class="err" role="alert"></p><button class="btn">שמירה</button><button type="button" class="link" data-a="close">ביטול</button></form>`); }
   function saveGoal(form) { const g = readTime('ng', S.profile.dist); if (!g) { form.querySelector('.err').textContent = BAD_TIME; return; } S.profile.goal = g; delete S.profile.dream; save(); render(); const r = E.realism(S, now()); if (r && !r.zero) open(`<h2>היעד עודכן</h2>${realBox(r)}${closeBtn}`); else sheet.close(); }
@@ -331,10 +332,16 @@
   const upcoming = () => plan.sessions.filter(s => s.date >= now() && !s.done && !s.paused), sign = L => L.map(s => `${s.date} ${s.title} ${s.main}`).join('|');
   // היומן שהוצא קודם כבר לא תואם לתוכנית
   const calOld = () => { const c = S.cal; return !!c && (c.hour !== clock() || c.remind !== (S.profile.remind || '60') || sign(upcoming()) !== c.list.filter(x => x.date >= now() && !S.log[x.date]).map(x => x.sig).join('|')); };
+  // תזכורות מהאפליקציה עצמה (אייפון)
+  function remind() {
+    if (!N || !S.profile) return; if (!S.profile.notify || !plan) return N.remind([]); const r = S.profile.remind || '60';
+    N.remind(upcoming().map(s => ({ at: r === 'eve' ? at(E.add(s.date, -1), '20:00') : at(s.date) - r * 6e4, title: r === 'eve' ? `מחר: ${s.title}` : `היום: ${s.title}`, body: s.main })));
+  }
   function calBox() {
     const r = S.profile.remind || '60';
-    return `<section style="margin-top:26px" id="cal"><h2>יומן ותזכורות</h2><p>האימונים נכנסים ליומן של הטלפון, והיומן שולח הודעה לפני כל אימון.</p>
+    return `<section style="margin-top:26px" id="cal"><h2>יומן ותזכורות</h2><p>${N ? 'האפליקציה יכולה להזכיר לפני כל אימון. אפשר גם להכניס את האימונים ליומן.' : 'האימונים נכנסים ליומן של הטלפון, והיומן שולח הודעה לפני כל אימון.'}</p>
       <div class="two"><label>באיזו שעה מתאמנים?<input type="time" name="hour" value="${clock()}" required></label><label>מתי להזכיר?<select name="remind">${Object.keys(REMIND).map(k => `<option value="${k}" ${k === r ? 'selected' : ''}>${REMIND[k]}</option>`).join('')}</select></label></div>
+      ${N ? `<button class="btn ${S.profile.notify ? 'alt' : ''}" data-a="notify">${S.profile.notify ? 'כיבוי התזכורות מהאפליקציה' : 'הפעלת תזכורות מהאפליקציה'}</button>` : ''}
       ${calOld() ? '<div class="note"><b>היומן לא מעודכן</b>התוכנית או השעה השתנו מאז ההוספה האחרונה.</div>' : ''}
       ${window.top === window || DL ? `<button class="btn alt" data-a="ics">${S.cal ? 'עדכון היומן' : 'הוספת כל האימונים ליומן'}</button><p class="small soft">נפתח קובץ, ומאשרים הוספה ליומן. מתאים ליומן של אייפון, Google ו-Outlook.</p>` : '<p class="soft">כאן בתצוגה המקדימה אפשר להוסיף כל אימון בנפרד: פותחים אימון עתידי ולוחצים על הוספה ליומן Google.</p>'}</section>`;
   }
@@ -353,6 +360,7 @@
   function ics() {
     const list = upcoming(), old = S.cal, seq = Math.floor(Date.now() / 1000) - 1.7e9, gone = old ? old.list.map(x => x.date).filter(d => d >= now() && !S.log[d] && !list.some(s => s.date === d)) : [];
     const mark = () => { S.cal = { seq, hour: clock(), remind: S.profile.remind || '60', list: list.map(s => ({ date: s.date, sig: `${s.date} ${s.title} ${s.main}` })) }; save(); render(); }, text = icsText(list, gone, seq);
+    if (N) { N.shareFile('barorun.ics', text).then(mark, () => {}); return; }
     if (DL) { DL.save({ filename: 'barorun.ics', data: new Blob([text], { type: 'text/calendar' }) }).then(mark, () => open(`<h2>הקובץ לא נשמר</h2><p>אפשר לנסות שוב, או להוסיף אימון בודד ליומן Google מתוך האימון.</p>${closeBtn}`)); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' })); a.download = 'barorun.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     mark();
@@ -536,11 +544,13 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
   /* ---------- טיימר ---------- */
   let audio = null, lock = null;
   function beep(f, n = 1) { try { for (let i = 0; i < n; i++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .22; o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .2); } } catch (e) { /* אין צליל */ } }
-  async function wake() { try { lock = await navigator.wakeLock.request('screen'); } catch (e) { lock = null; } }
+  async function wake() { if (N) { N.awake(true); return; } try { lock = await navigator.wakeLock.request('screen'); } catch (e) { lock = null; } }
   /* ---------- GPS ---------- */
   const R = Math.PI / 180, metres = (a, b) => { const x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) / 2 * R), y = (b.lat - a.lat) * R; return Math.hypot(x, y) * 6371000; };
   function gpsOn() {
-    const g = timer.gps = { state: 'wait', km: 0, last: null, win: [] }; if (!navigator.geolocation) { g.state = 'off'; return; }
+    const g = timer.gps = { state: 'wait', km: 0, last: null, win: [] };
+    if (N) { N.gpsStart(q => { if (!timer || timer.gps !== g) return; tick(); if (timer && timer.gps === g) fix(g, q); }, () => { if (timer && timer.gps === g) { g.state = 'denied'; live(); } }).then(id => { if (timer && timer.gps === g) g.nid = id; else N.gpsStop(id); }, () => { g.state = 'off'; live(); }); return; }
+    if (!navigator.geolocation) { g.state = 'off'; return; }
     g.id = navigator.geolocation.watchPosition(q => { if (timer && timer.gps === g) fix(g, { lat: q.coords.latitude, lon: q.coords.longitude, acc: q.coords.accuracy, t: q.timestamp }); }, e => { if (timer && timer.gps === g && (e.code === 1 || g.state === 'wait')) { g.state = e.code === 1 ? 'denied' : 'wait'; live(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   }
   function fix(g, q) {
@@ -565,7 +575,7 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
     if (!s) return;
     const steps = s.steps.slice(); if (s.isTest) steps.push({ kind: 'work', label: `${p.dist} מטר, צאו`, watch: true, pace: S.needTest || p.level === 'zero' ? null : p.goal / p.dist * 1000 });
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
-    wake(); timer = { steps, i: 0, t0: Date.now(), acc: 0, on: true, beep: 0, test: s.isTest, free: !!free, title: s.title, type: s.type, day: now(), km: [], secs: [], easy: ['easy', 'long'].includes(s.type) && Array.isArray(s.pace) ? s.pace[0] : null, range: s.type === 'intervals' ? s.pace : s.range || null, own: s.type === 'custom' ? s : null, extra: !!own };
+    if (N) N.allow(); wake(); timer = { steps, i: 0, t0: Date.now(), acc: 0, on: true, beep: 0, test: s.isTest, free: !!free, title: s.title, type: s.type, day: now(), km: [], secs: [], easy: ['easy', 'long'].includes(s.type) && Array.isArray(s.pace) ? s.pace[0] : null, range: s.type === 'intervals' ? s.pace : s.range || null, own: s.type === 'custom' ? s : null, extra: !!own };
     if (s.type !== 'strength') gpsOn(); player.hidden = false; document.body.style.overflow = 'hidden'; paint(); timer.id = setInterval(tick, 200);
   }
   // סיכום הריצה מהטיימר. נשמרים רק סכומים, לא המסלול
@@ -581,7 +591,7 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
     if (!timer || !timer.on) return; let c = timer.steps[timer.i], moved = false;
     // הטלפון יכול להירדם: מדלגים על כל השלבים שעברו בינתיים
     while (!c.watch && spent() >= c.sec) { const extra = spent() - c.sec; timer.secs[timer.i] = (timer.secs[timer.i] || 0) + c.sec; timer.i++; timer.acc = extra; timer.t0 = Date.now(); timer.beep = 0; moved = true; c = timer.steps[timer.i]; if (!c) return finish(); if (c.watch) { timer.acc = 0; timer.on = false; break; } }
-    if (moved) { beep(c.kind === 'work' ? 1200 : 600, c.kind === 'work' ? 2 : 1); if (navigator.vibrate) navigator.vibrate(c.kind === 'work' ? [200, 100, 200] : 200); return paint(); }
+    if (moved) { beep(c.kind === 'work' ? 1200 : 600, c.kind === 'work' ? 2 : 1); if (N) N.buzz(c.kind === 'work'); else if (navigator.vibrate) navigator.vibrate(c.kind === 'work' ? [200, 100, 200] : 200); return paint(); }
     const left = c.watch ? null : Math.ceil(c.sec - spent()); if (left !== null && left <= 3 && left > 0 && timer.beep !== left) { timer.beep = left; beep(880); }
     const k = player.querySelector('.clock'); if (k) k.textContent = E.fmt(c.watch ? Math.floor(spent()) : left);
   }
@@ -592,7 +602,7 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
       <div class="mid">${c.move ? FIG(c.move) : ''}<div class="count"><h1 aria-live="polite">${c.label.split(/,? (?=\d+ מתוך)/)[0]}</h1><span class="num">${(c.label.match(/\d+ מתוך \d+/) || [c.free ? '' : `שלב ${timer.i + 1} מתוך ${timer.steps.length}`])[0]}</span></div><div class="frame"><div class="clock num">${E.fmt(c.watch ? Math.floor(spent()) : Math.ceil(c.sec - spent()))}</div>${c.watch ? 'הזמן שלכם' : 'זמן שנותר'}</div><div class="live">${liveHtml()}</div>${c.pace || c.feel ? `<div class="pair">${c.pace ? `<div class="pace ${Array.isArray(c.pace) ? 'range' : ''}"><small>קצב יעד</small><span>${pace(c.pace)}</span></div>` : ''}${c.feel ? `<div class="feel"><small>${I('air', 18)}מאמץ</small><b>${c.feel}</b></div>` : ''}</div>` : ''}</div>
       <div class="foot2">${n ? `<div class="then"><span>הבא: ${n.label}</span>${n.watch ? '' : `<span class="ltr num">${E.fmt(n.sec)}</span>`}</div>` : ''}<div class="go">${c.watch ? `<button class="btn white" data-a="${ready ? 'pause' : 'stop'}">${I(ready ? 'play' : 'stop', 26)}${ready ? 'זינוק' : 'סיום'}</button><button class="btn ghost" data-a="${ready ? 'quit' : 'pause'}">${ready ? 'ביטול' : timer.on ? 'עצירה' : 'המשך'}</button>` : `<button class="btn white" data-a="pause">${I(timer.on ? 'pause' : 'play', 26)}${timer.on ? 'עצירה' : 'המשך'}</button><button class="btn ghost" data-a="skip">${I('skip', 22)}דילוג</button>`}</div></div>`;
   }
-  function stopTimer() { clearInterval(timer.id); if (timer.gps && timer.gps.id != null) navigator.geolocation.clearWatch(timer.gps.id); timer = null; player.hidden = true; document.body.style.overflow = ''; if (lock) lock.release().catch(() => {}); lock = null; }
+  function stopTimer() { clearInterval(timer.id); if (N) { if (timer.gps && timer.gps.nid) N.gpsStop(timer.gps.nid); N.awake(false); N.cues([]); } if (timer.gps && timer.gps.id != null) navigator.geolocation.clearWatch(timer.gps.id); timer = null; player.hidden = true; document.body.style.overflow = ''; if (lock) lock.release().catch(() => {}); lock = null; }
   function finish() { const r = record(); stopTimer(); beep(1200, 3); keepRun(r); lastRun = r; render(); runSummary(r); }
 
   /* ---------- אירועים ---------- */
@@ -605,6 +615,7 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
     dream() { const p = S.profile; p.goal = p.dream; delete p.dream; save(); render(); scrollTo(0, 0); },
     count() { open(`<h2>איך היה האימון?</h2>${feelBtns}`); }, enter() { askResult(); }, ics,
     feel(b) { const d = lastRun ? lastRun.date : now(), s = plan.sessions.find(x => x.date === d); if (s && !s.done) S.log[d] = { type: s.type, at: Date.now(), feel: b.dataset.f, carried: s.carried || null, snap: snap(s), ...(lastRun && lastRun.own ? { type: 'custom', snap: snap(lastRun.own), recover: lastRun.own.recover } : s.type === 'custom' ? { recover: s.recover } : {}), ...(lastRun ? { run: { sec: lastRun.sec, km: lastRun.km, ...(lastRun.free || !lastRun.hit ? {} : { hit: lastRun.hit }) } } : {}) }; lastRun = null; save(); render(); open(`<h2>נשמר</h2><p>${{ ok: 'ממשיכים לפי התוכנית.', easy: 'האימונים הבאים יהיו קצת יותר עמוסים.', hard: 'הורדנו מעט עומס מהאימונים הבאים.' }[b.dataset.f]}</p>${closeBtn}`); },
+    async notify() { const p = S.profile; if (p.notify) delete p.notify; else if (await N.allow()) p.notify = true; else return open(`<h2>אין אישור להתראות</h2><p>פותחים את ההגדרות של האייפון, בוחרים barorun, ומאשרים התראות.</p>${closeBtn}`); save(); rebuild(); },
     mine() { if (sheet.open) sheet.close(); view = 'mine'; render(); scrollTo(0, 0); },
     playown(b) { const w = ownOf(b.dataset.id); if (plan && plan.painPaused) return runSheet(); if (sheet.open) sheet.close(); play(false, E.custom(w, S)); },
     newown(b) { const t = TEMPLATES[b.dataset.t]; draft = { id: `w${Date.now()}`, name: '', warm: { v: 2, unit: 'km' }, cool: { v: 1, unit: 'km' }, rounds: 1, roundRest: 's180', parts: [part()], ...(t ? JSON.parse(JSON.stringify(t)) : {}) }; view = 'build'; render(); scrollTo(0, 0); },
@@ -622,7 +633,7 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
     tozero() { S.profile.level = 'zero'; S.profile.start = now(); delete S.needTest; save(); render(); },
     edit() { const p = S.profile, l = E.latest(S), fresh = l && E.diff(l.date, now()) <= E.RULES.freshDays; onb = { step: 1, edit: true, now: { ...(p.now || {}) }, dist: p.dist, sex: p.sex, cat: p.cat, goal: p.goal, testDate: p.testDate > E.add(now(), 2) ? p.testDate : '', days: p.days.slice(), minutes: p.minutes, hills: p.hills, health: true, have: p.level === 'zero' ? 'zero' : fresh ? 'yes' : 'no', rdist: l ? l.dist : p.dist, rsec: l && l.sec, rdate: l && l.date }; onboarding(); },
     undo() { open(`<h2>למחוק את התוצאה האחרונה?</h2><p>הקצבים יחזרו לתוצאה שלפניה.</p><div class="two"><button class="btn" data-a="undo2">מחיקה</button><button class="btn alt" data-a="close">ביטול</button></div>`); }, undo2() { S.results.pop(); save(); sheet.close(); render(); },
-    reset() { open(`<h2>למחוק הכול?</h2><p>התוכנית, האימונים והתוצאות יימחקו ואי אפשר לשחזר.</p><div class="two"><button class="btn" data-a="wipe">מחיקה</button><button class="btn alt" data-a="close">ביטול</button></div>`); }, wipe() { S = {}; save(); sheet.close(); view = 'today'; render(); scrollTo(0, 0); },
+    reset() { open(`<h2>למחוק הכול?</h2><p>התוכנית, האימונים והתוצאות יימחקו ואי אפשר לשחזר.</p><div class="two"><button class="btn" data-a="wipe">מחיקה</button><button class="btn alt" data-a="close">ביטול</button></div>`); }, wipe() { S = {}; save(); if (N) N.remind([]); sheet.close(); view = 'today'; render(); scrollTo(0, 0); },
     pause() { if (timer.on) { timer.acc = spent(); timer.on = false; } else { timer.t0 = Date.now(); timer.on = true; if (timer.steps[timer.i].watch) beep(1200, 2); } paint(); }, skip() { const n = timer.steps[timer.i + 1]; if (n && n.watch) { timer.on = false; } goTo(timer.i + 1); }, prev() { timer.on = true; goTo(timer.i - 1); },
     stop() { if (timer.free) return finish(); const s = Math.round(spent()), r = record(); stopTimer(); keepRun({ ...r, title: r.title || 'טסט' }); askResult(s); },
     quit() {
@@ -644,6 +655,12 @@ ${plan ? plan.sessions.filter(s => s.week >= wk - 1 && s.week <= wk + 2).map(row
     if (n === 'kind') { $('#q-reps').hidden = x !== 'reps'; $('#q-mins').hidden = x === 'reps'; }
     sum6(); sum5();
     if (e.target.name === 'have') $('#res').hidden = e.target.value !== 'yes'; if (e.target.name === 'tg') { const v = +e.target.value; $('#g-m').value = Math.floor(v / 60); $('#g-s').value = v % 60; } });
-  let day = now(); document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (timer && !lock) wake(); if (day !== now() && !timer && !onb && !sheet.open) { day = now(); render(); } });
+  let day = now(); // במסך נעול: התראה בכל מעבר שלב, כי הצליל של האפליקציה לא מתנגן ברקע
+  function cueList() {
+    if (!timer || !timer.on) return []; const L = []; let t = Date.now() - spent() * 1000;
+    for (let i = timer.i; i < timer.steps.length; i++) { const c = timer.steps[i], n = timer.steps[i + 1]; if (c.watch) break; t += c.sec * 1000; L.push(n ? { at: t, title: n.label, body: n.watch ? 'פותחים את האפליקציה ולוחצים זינוק' : E.fmt(n.sec) } : { at: t, title: 'סיימתם', body: 'האימון הסתיים' }); }
+    return L;
+  }
+  document.addEventListener('visibilitychange', () => { if (N && timer) N.cues(document.hidden ? cueList() : []); if (document.hidden) return; tick(); if (timer && !lock) wake(); if (day !== now() && !timer && !onb && !sheet.open) { day = now(); render(); } });
   render();
 })();
