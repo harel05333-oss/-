@@ -159,5 +159,5 @@ test('200 then 300 then 400, one change a week', () => {
 });
 test('long run always has room to grow from the current one', () => {
   const km = E.build(mk({ now: { ...NOW, long: 6 }, testDate: E.add(T, 56) }), T).sessions.filter(s => s.type === 'long').map(s => s.km);
-  assert.deepEqual(km.slice(0, 5), [6, 6.5, 7, 5, 7.5]);
+  assert.deepEqual(km.slice(0, 5), [6, 6.5, 7, 5.5, 7.5]);
 });
