@@ -17,7 +17,7 @@
     coolMin: { 20: 3, 30: 4, 45: 6 },
     deloadEvery: { slow: 3, normal: 4 },       // כל כמה שבועות מורידים עומס
     testEvery: { slow: 6, normal: 4 },         // כל כמה שבועות עושים טסט
-    taper: { far: 0.65, near: 0.4 },           // הורדת עומס לפני המבחן: 10 ימים עד שבועיים, ובתוכנית קצרה בערך שבוע
+    taper: { far: 0.65, near: 0.4 },           // הורדת עומס לפני המבחן: בין שבוע לשבועיים
     taperLoad: { far: 0.75, near: 0.55 },
     // בלוק של חודש: 3 שבועות עולים בהדרגה, ובשבוע הקל חוזרים לנקודת ההתחלה של הבלוק. הבלוק הבא ממשיך מאיפה שעצרנו: 2-4-6-0 ואז 8-10-12-6
     startLoad: 0.8, loadStep: 0.06, maxLoad: 1.1,
@@ -260,7 +260,7 @@
   // מהמבחן אחורה: הורדת עומס, אז בנייה, ומה שנשאר הוא בסיס והכנה.
   // light: שבועות קלים. hold: שבוע עומס רביעי ברצף, בלי העלאה, כי הורדת העומס למבחן באה מיד אחריו
   function periods(days, cycle = 4, kind = 'normal') {
-    const W = Math.max(1, Math.ceil(days / 7)), a = Math.max(0, Math.floor((days - (W >= 8 ? 10 : W >= 5 ? 7 : 5)) / 7));
+    const W = Math.max(1, Math.ceil(days / 7)), a = Math.max(0, Math.floor((days - (W >= 8 ? 8 : W >= 4 ? 7 : 5)) / 7));
     let build = Math.min(RULES.buildMax, Math.ceil(a * RULES.buildShare[kind])), pre = a - build;
     const odd = blocks(pre, cycle); if (odd.length > 1 && odd.at(-1) < 3 && build + odd.at(-1) <= RULES.buildMax) { pre -= odd.at(-1); build = a - pre; } // הבסיס נגמר בשבוע קל
     const light = [], hold = [];

@@ -46,7 +46,7 @@ test('a whole missed week freezes the load, two weeks cut it', () => {
 test('base then build then peak, scaled to the time available', () => {
   const P = (...a) => { const { prep, base, build, peak } = E.periods(...a); return [prep, base, build, peak]; };
   assert.deepEqual(P(70, 4, 'ready'), [0, 0, 8, 2]); assert.deepEqual(P(70), [0, 3, 5, 2]); assert.deepEqual(P(28), [0, 1, 2, 1]); assert.deepEqual(P(126), [4, 4, 8, 2]);
-  for (let d = 56; d <= 182; d++) for (const k of ['ready', 'normal', 'slow']) { const x = E.periods(d, k === 'slow' ? 3 : 4, k), t = d - 7 * (x.prep + x.base + x.build); assert.ok(t >= 10 && t <= 16, `${d} ${t}`); assert.ok(x.build <= 8 && x.build >= Math.min(x.base, 8)); }
+  for (let d = 28; d <= 182; d++) for (const k of ['ready', 'normal', 'slow']) { const x = E.periods(d, k === 'slow' ? 3 : 4, k), t = d - 7 * (x.prep + x.base + x.build); assert.ok(t >= 7 && t <= 14, `${d} ${t}`); assert.ok(x.build <= 8 && x.build >= Math.min(x.base, 8)); }
   for (const len of [28, 56, 84, 154]) for (const hills of [true, false]) {
     const p = E.build(mk({ testDate: E.add(T, len), hills }), T).sessions, base = p.filter(s => s.phase === 'base');
     assert.ok(base.length && !p.some(s => ['prep', 'base'].includes(s.phase) && ['intervals', 'tempo'].includes(s.type))); assert.equal(base.some(s => s.type === 'hills'), hills);
