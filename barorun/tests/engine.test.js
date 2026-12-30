@@ -180,3 +180,8 @@ test('ניתוח ריצת GPS ועדכון הקצבים', () => {
   const run = (feel, hit) => { const s = mk({}, 970); s.results[0].date = E.add(T, -10); s.log[E.add(T, -1)] = { type: 'intervals', feel, run: { hit } }; return E.feedback(s).pace; };
   assert.ok(run('ok', 0.95) < 1); assert.equal(run('hard', 0.95), 1); assert.ok(run('ok', 1.08) > 1); assert.equal(run('ok', 1), 1);
 });
+
+test('חזרה מהפסקה ובניית בסיס מעלות עומס לאט', () => {
+  const n = { runs: 3, long: 6, easy: 4, since: 'long', fast: 0, injury: 'none', other: 'none', weak: 'air' }, c = status => E.careful(mk({ now: { ...n, status } }));
+  assert.equal(c('back'), true); assert.equal(c('base'), true); assert.equal(c('baror'), false); assert.equal(c('kashag'), false); assert.equal(c(undefined), false);
+});

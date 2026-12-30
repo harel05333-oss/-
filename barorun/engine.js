@@ -52,8 +52,8 @@
     const sess = !q ? 0 : n.kind === 'reps' ? n.reps * n.dist / 1000 : (n.mins || 0) * 60 / pace;
     return { ...n, sess, hard: q * sess, fast: q, km: n.runs ? n.long + q * (sess + 3) + Math.max(0, n.runs - 1 - q) * n.easy : 0 };
   }
-  // מי שחדש בריצה או נפצע הרבה: עולים לאט יותר ומורידים עומס כל 3 שבועות
-  const careful = st => { const n = current(st); return !!n && (n.since === 'new' || n.injury === 'often'); };
+  // מי שחדש בריצה, חוזר מהפסקה או נפצע הרבה: עולים לאט יותר ומורידים עומס כל 3 שבועות
+  const careful = st => { const n = current(st); return !!n && (n.since === 'new' || n.injury === 'often' || n.status === 'back' || n.status === 'base'); };
   // אותה עצימות במרחקים שונים, למשל 3 ק"מ = 200×15 = 300×10 = 400×8
   const equal = km => RULES.shortReps.map(d => ({ dist: d, reps: Math.max(3, Math.round(km * 1000 / d)) }));
   const repPace = (z, d) => d <= 200 ? z.fast : d <= 300 ? (z.fast + z.race) / 2 : z.race;

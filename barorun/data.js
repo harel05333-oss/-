@@ -11,7 +11,7 @@
   const t = (m, s) => m * 60 + s;
   const CATEGORIES = [
     { id: 'pre', name: 'לפני גיוס', note: 'מלש"בים' },
-    { id: 'combat', name: 'לוחמים', note: 'יחידות לוחמות', targets: {
+    { id: 'combat', name: 'לוחמים', note: 'בוחן כש"ג', targets: {
       m: { 3000: [{ name: 'מינימום', sec: t(14, 29), src: 'army' }, { name: 'ציון 100', sec: t(10, 57), src: 'guide' }],
            2000: [{ name: 'מינימום', sec: t(9, 25), src: 'calc' }] },
       f: { 3000: [{ name: 'מינימום', sec: t(18, 42), src: 'guide' }, { name: 'ציון 100', sec: t(12, 38), src: 'guide' }],
